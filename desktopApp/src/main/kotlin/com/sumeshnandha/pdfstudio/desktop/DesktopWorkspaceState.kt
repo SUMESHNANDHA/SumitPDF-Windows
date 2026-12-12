@@ -14,6 +14,8 @@ import com.sumeshnandha.pdfstudio.data.desktop.DesktopPdfExporter
 import com.sumeshnandha.pdfstudio.data.desktop.DesktopPdfManipulator
 import com.sumeshnandha.pdfstudio.data.desktop.DesktopPreferences
 import com.sumeshnandha.pdfstudio.data.desktop.DesktopSettingsState
+import com.sumeshnandha.pdfstudio.data.desktop.DesktopSignatureVault
+import com.sumeshnandha.pdfstudio.data.desktop.DesktopTtsPlayer
 import com.sumeshnandha.pdfstudio.data.desktop.DesktopUpdateChecker
 import com.sumeshnandha.pdfstudio.data.desktop.PasswordRequiredException
 import com.sumeshnandha.pdfstudio.data.desktop.PdfBoxDesktopSession
@@ -32,19 +34,23 @@ import com.sumeshnandha.pdfstudio.domain.model.DocumentSource
 import com.sumeshnandha.pdfstudio.domain.model.ExportFormat
 import com.sumeshnandha.pdfstudio.domain.model.ImagePageSize
 import com.sumeshnandha.pdfstudio.domain.model.MarkupType
+import com.sumeshnandha.pdfstudio.domain.model.NormalizedPoint
 import com.sumeshnandha.pdfstudio.domain.model.PageNumberOptions
 import com.sumeshnandha.pdfstudio.domain.model.PaperLineSpacingMm
 import com.sumeshnandha.pdfstudio.domain.model.PaperTemplateType
 import com.sumeshnandha.pdfstudio.domain.model.PaperTint
 import com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem
 import com.sumeshnandha.pdfstudio.domain.model.PdfDocumentItem
+import com.sumeshnandha.pdfstudio.domain.model.PdfInkStrokeItem
 import com.sumeshnandha.pdfstudio.domain.model.PdfOutlineItem
+import com.sumeshnandha.pdfstudio.domain.model.PdfPermissionOptions
 import com.sumeshnandha.pdfstudio.domain.model.PdfSearchMatch
 import com.sumeshnandha.pdfstudio.domain.model.PdfShapeAnnotation
 import com.sumeshnandha.pdfstudio.domain.model.PdfStickyNote
 import com.sumeshnandha.pdfstudio.domain.model.PdfTextEditItem
 import com.sumeshnandha.pdfstudio.domain.model.PdfTextMarkupItem
 import com.sumeshnandha.pdfstudio.domain.model.PlatformRect
+import com.sumeshnandha.pdfstudio.domain.model.SavedSignatureItem
 import com.sumeshnandha.pdfstudio.domain.model.ShapeKind
 import com.sumeshnandha.pdfstudio.domain.model.WatermarkOptions
 import com.sumeshnandha.pdfstudio.ui.viewer.OpenTabsManager
@@ -79,9 +85,16 @@ enum class CanvasOverlayMode {
     NONE,
     TEXT_NOTE,
     HIGHLIGHT,
+    UNDERLINE,
+    STRIKETHROUGH,
+    SQUIGGLY,
     STAMP,
+    SIGNATURE_IMAGE,
     SHAPE_RECT,
     SHAPE_ARROW,
+    SHAPE_OVAL,
+    SHAPE_CALLOUT,
+    INK_PENCIL,
     STICKY_NOTE,
     REDACT_BOX,
     FORM_FIELD
@@ -145,6 +158,8 @@ class DesktopWorkspaceState(
     val helloGate = WindowsHelloGate()
     val shellIntegration = WindowsShellIntegration()
     val updateChecker = DesktopUpdateChecker()
+    val signatureVault = DesktopSignatureVault(indexedCache)
+    val ttsPlayer = DesktopTtsPlayer()
 
     private var savedSettings by mutableStateOf(preferences.load())
     var windowsHelloLockEnabled by mutableStateOf(savedSettings.windowsHelloLockEnabled)
@@ -152,7 +167,16 @@ class DesktopWorkspaceState(
     var isLockedByHello by mutableStateOf(savedSettings.windowsHelloLockEnabled)
     var helloLockMessage by mutableStateOf<String?>(null)
     var installedOcrPacks by mutableStateOf(ocrLanguageManager.installedPackCodes())
+    var savedSignatures by mutableStateOf(signatureVault.listSignatures())
+    var selectedSignaturePath by mutableStateOf<String?>(savedSignatures.firstOrNull()?.imagePath)
     var activeLegalDialog by mutableStateOf<LegalDialogType?>(null)
+    var isPresentationMode by mutableStateOf(false)
+    var isReaderReflowMode by mutableStateOf(false)
+    var readerPageText by mutableStateOf("")
+    var isSpeaking by mutableStateOf(false)
+    var splitViewFile by mutableStateOf<File?>(null)
+    var splitPageBitmap by mutableStateOf<ImageBitmap?>(null)
+    var pendingInkStrokes by mutableStateOf<List<PdfInkStrokeItem>>(emptyList())
 
     val tabsManager = OpenTabsManager()
     private val sessions = mutableMapOf<String, PdfBoxDesktopSession>()
@@ -361,6 +385,9 @@ class DesktopWorkspaceState(
                     statusMessage = "Could not open ${file.name}: ${err.message}"
                 }
             }
+            if (isReaderReflowMode) {
+                refreshReaderPageText()
+            }
             isLoadingPage = false
         }
     }
@@ -453,6 +480,79 @@ class DesktopWorkspaceState(
     fun toggleNightFilter() {
         val doc = activeDoc ?: return
         tabStates[doc.uriString] = doc.copy(isNightFilter = !doc.isNightFilter)
+    }
+
+    fun toggleReaderReflow() {
+        isReaderReflowMode = !isReaderReflowMode
+        if (isReaderReflowMode) {
+            refreshReaderPageText()
+        }
+    }
+
+    fun refreshReaderPageText() {
+        val doc = activeDoc ?: return
+        val session = sessions[doc.uriString] ?: return
+        scope.launch {
+            session.extractPageText(doc.currentPage).onSuccess { txt ->
+                readerPageText = txt.ifBlank { "(No selectable text on this page — run Searchable OCR first.)" }
+            }
+        }
+    }
+
+    fun toggleSpeaking() {
+        if (isSpeaking) {
+            ttsPlayer.stop()
+            isSpeaking = false
+            statusMessage = "Stopped Read Out Loud."
+            return
+        }
+        val doc = activeDoc ?: return
+        val session = sessions[doc.uriString] ?: return
+        scope.launch {
+            session.extractPageText(doc.currentPage).onSuccess { txt ->
+                if (txt.isBlank()) {
+                    statusMessage = "No selectable text on this page to read aloud."
+                } else {
+                    isSpeaking = true
+                    statusMessage = "Reading Page ${doc.currentPage + 1} aloud..."
+                    ttsPlayer.speakAsync(txt)
+                }
+            }
+        }
+    }
+
+    fun openSplitViewFile(file: File?) {
+        splitViewFile = file
+        if (file == null) {
+            splitPageBitmap = null
+            return
+        }
+        scope.launch {
+            val splitSession = PdfBoxDesktopSession(indexedCache)
+            splitSession.open(DocumentSource(file.absolutePath, file.name)).onSuccess {
+                splitSession.renderPage(0, dpi = 120f).onSuccess { bmp ->
+                    splitPageBitmap = withContext(Dispatchers.Default) { bmp.toComposeImageBitmap() }
+                }
+            }
+            splitSession.close()
+        }
+    }
+
+    fun refreshSignatures() {
+        savedSignatures = signatureVault.listSignatures()
+        if (selectedSignaturePath == null) {
+            selectedSignaturePath = savedSignatures.firstOrNull()?.imagePath
+        }
+    }
+
+    fun addInkStroke(points: List<NormalizedPoint>) {
+        val doc = activeDoc ?: return
+        if (points.size < 2) return
+        pendingInkStrokes = pendingInkStrokes + PdfInkStrokeItem(
+            id = "ink_${System.currentTimeMillis()}",
+            pageIndex = doc.currentPage,
+            points = points
+        )
     }
 
     fun addBookmarkForCurrentPage() {
@@ -571,6 +671,9 @@ class DesktopWorkspaceState(
             } else {
                 secondaryPageBitmap = null
             }
+            if (isReaderReflowMode) {
+                refreshReaderPageText()
+            }
             isLoadingPage = false
         }
     }
@@ -631,6 +734,23 @@ class DesktopWorkspaceState(
                     normalizedHeight = 0.03f
                 )
             }
+            CanvasOverlayMode.UNDERLINE, CanvasOverlayMode.STRIKETHROUGH, CanvasOverlayMode.SQUIGGLY -> {
+                val mType = when (overlayMode) {
+                    CanvasOverlayMode.UNDERLINE -> MarkupType.UNDERLINE
+                    CanvasOverlayMode.STRIKETHROUGH -> MarkupType.STRIKETHROUGH
+                    else -> MarkupType.SQUIGGLY
+                }
+                pendingMarkups = pendingMarkups + PdfTextMarkupItem(
+                    id = id,
+                    pageIndex = page,
+                    type = mType,
+                    normalizedX = normX.coerceIn(0.02f, 0.70f),
+                    normalizedY = normY.coerceIn(0.02f, 0.94f),
+                    normalizedWidth = 0.25f,
+                    normalizedHeight = 0.025f,
+                    colorArgb = if (mType == MarkupType.STRIKETHROUGH) 0xFFBE123C else 0xFF0D9488
+                )
+            }
             CanvasOverlayMode.STAMP -> {
                 pendingAnnotations = pendingAnnotations + PdfAnnotationItem.TextStamp(
                     id = id,
@@ -640,17 +760,39 @@ class DesktopWorkspaceState(
                     text = overlayLabelText.ifBlank { "APPROVED" }
                 )
             }
-            CanvasOverlayMode.SHAPE_RECT -> {
+            CanvasOverlayMode.SIGNATURE_IMAGE -> {
+                val sigPath = selectedSignaturePath
+                if (sigPath != null) {
+                    pendingAnnotations = pendingAnnotations + PdfAnnotationItem.SignatureStamp(
+                        id = id,
+                        pageIndex = page,
+                        normalizedX = normX.coerceIn(0.05f, 0.70f),
+                        normalizedY = normY.coerceIn(0.05f, 0.85f),
+                        normalizedWidth = 0.22f,
+                        normalizedHeight = 0.09f,
+                        imagePath = sigPath
+                    )
+                } else {
+                    statusMessage = "Import a signature image in the Signature Vault first."
+                }
+            }
+            CanvasOverlayMode.SHAPE_RECT, CanvasOverlayMode.SHAPE_OVAL, CanvasOverlayMode.SHAPE_CALLOUT -> {
+                val kind = when (overlayMode) {
+                    CanvasOverlayMode.SHAPE_OVAL -> ShapeKind.OVAL
+                    CanvasOverlayMode.SHAPE_CALLOUT -> ShapeKind.CALLOUT
+                    else -> ShapeKind.RECTANGLE
+                }
                 pendingShapes = pendingShapes + PdfShapeAnnotation(
                     id = id,
                     pageIndex = page,
-                    kind = ShapeKind.RECTANGLE,
+                    kind = kind,
                     startX = normX.coerceIn(0.05f, 0.80f),
                     startY = normY.coerceIn(0.05f, 0.85f),
                     endX = (normX + 0.18f).coerceAtMost(0.95f),
                     endY = (normY + 0.10f).coerceAtMost(0.95f)
                 )
             }
+            CanvasOverlayMode.INK_PENCIL -> Unit
             CanvasOverlayMode.SHAPE_ARROW -> {
                 pendingShapes = pendingShapes + PdfShapeAnnotation(
                     id = id,
@@ -708,6 +850,7 @@ class DesktopWorkspaceState(
     fun clearPendingOverlays() {
         pendingTextEdits = emptyList()
         pendingMarkups = emptyList()
+        pendingInkStrokes = emptyList()
         pendingShapes = emptyList()
         pendingStickyNotes = emptyList()
         pendingAnnotations = emptyList()
@@ -720,6 +863,7 @@ class DesktopWorkspaceState(
         runToolJob("Apply Markups & Redactions", openOutputOnSuccess = outputFile) {
             val hasMarkups = pendingTextEdits.isNotEmpty() ||
                 pendingMarkups.isNotEmpty() ||
+                pendingInkStrokes.isNotEmpty() ||
                 pendingShapes.isNotEmpty() ||
                 pendingStickyNotes.isNotEmpty() ||
                 pendingAnnotations.isNotEmpty()
@@ -735,6 +879,7 @@ class DesktopWorkspaceState(
                     outputFile = tempOut,
                     textEdits = pendingTextEdits,
                     markups = pendingMarkups,
+                    inkStrokes = pendingInkStrokes,
                     shapes = pendingShapes,
                     stickyNotes = pendingStickyNotes,
                     annotations = pendingAnnotations
@@ -766,6 +911,7 @@ class DesktopWorkspaceState(
     }
 
     fun disposeAll() {
+        ttsPlayer.stop()
         sessions.values.forEach { it.close() }
         sessions.clear()
     }

@@ -126,6 +126,20 @@ class PdfBoxDesktopSession(
         }
     }
 
+    suspend fun extractPageText(pageIndex: Int): Result<String> =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                runCatching {
+                    val doc = document ?: error("No PDF document open")
+                    require(pageIndex in 0 until doc.numberOfPages) { "Page index out of bounds: $pageIndex" }
+                    PDFTextStripper().apply {
+                        startPage = pageIndex + 1
+                        endPage = pageIndex + 1
+                    }.getText(doc)
+                }
+            }
+        }
+
     override suspend fun search(query: String): Result<List<PdfSearchMatch>> =
         withContext(Dispatchers.IO) {
             mutex.withLock {

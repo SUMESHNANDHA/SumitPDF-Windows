@@ -94,6 +94,8 @@ import com.sumeshnandha.pdfstudio.desktop.DesktopWorkspaceState
 import com.sumeshnandha.pdfstudio.desktop.InspectorSection
 import com.sumeshnandha.pdfstudio.desktop.LeftRailTab
 import com.sumeshnandha.pdfstudio.desktop.TabDocumentState
+import com.sumeshnandha.pdfstudio.domain.model.MarkupType
+import com.sumeshnandha.pdfstudio.domain.model.NormalizedPoint
 import com.sumeshnandha.pdfstudio.domain.model.ShapeKind
 import com.sumeshnandha.pdfstudio.ui.theme.LocalBorderColor
 import com.sumeshnandha.pdfstudio.ui.theme.LocalToolPalette
@@ -599,14 +601,50 @@ fun CenterPdfCanvas(
                 )
             }
 
+            state.isReaderReflowMode -> {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, borderColor),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .width(740.dp)
+                        .fillMaxHeight()
+                        .padding(24.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(28.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            "Reader View — Page ${doc.currentPage + 1}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        HorizontalDivider(color = borderColor)
+                        Text(
+                            text = state.readerPageText,
+                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 27.sp),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+
             else -> {
+                var activeInkPoints by remember(doc.currentPage) { mutableStateOf<List<NormalizedPoint>>(emptyList()) }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(doc.uriString, doc.zoomFactor) {
-                            detectDragGestures { change, dragAmount ->
-                                change.consume()
-                                panOffset += dragAmount
+                        .pointerInput(doc.uriString, doc.zoomFactor, state.overlayMode) {
+                            if (state.overlayMode != CanvasOverlayMode.INK_PENCIL) {
+                                detectDragGestures { change, dragAmount ->
+                                    change.consume()
+                                    panOffset += dragAmount
+                                }
                             }
                         },
                     contentAlignment = Alignment.Center
@@ -634,7 +672,31 @@ fun CenterPdfCanvas(
                                         .height(680.dp)
                                         .aspectRatio(ratio)
                                         .pointerInput(state.overlayMode, doc.currentPage) {
-                                            if (state.overlayMode != CanvasOverlayMode.NONE) {
+                                            if (state.overlayMode == CanvasOverlayMode.INK_PENCIL) {
+                                                detectDragGestures(
+                                                    onDragStart = { start ->
+                                                        activeInkPoints = listOf(
+                                                            NormalizedPoint(
+                                                                (start.x / size.width.toFloat()).coerceIn(0f, 1f),
+                                                                (start.y / size.height.toFloat()).coerceIn(0f, 1f)
+                                                            )
+                                                        )
+                                                    },
+                                                    onDrag = { change, _ ->
+                                                        change.consume()
+                                                        val pt = NormalizedPoint(
+                                                            (change.position.x / size.width.toFloat()).coerceIn(0f, 1f),
+                                                            (change.position.y / size.height.toFloat()).coerceIn(0f, 1f)
+                                                        )
+                                                        activeInkPoints = activeInkPoints + pt
+                                                    },
+                                                    onDragEnd = {
+                                                        state.addInkStroke(activeInkPoints)
+                                                        activeInkPoints = emptyList()
+                                                    },
+                                                    onDragCancel = { activeInkPoints = emptyList() }
+                                                )
+                                            } else if (state.overlayMode != CanvasOverlayMode.NONE) {
                                                 detectTapGestures { offset ->
                                                     val nx = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
                                                     val ny = (offset.y / size.height.toFloat()).coerceIn(0f, 1f)
@@ -654,10 +716,37 @@ fun CenterPdfCanvas(
                                     Canvas(modifier = Modifier.fillMaxSize()) {
                                         val page = doc.currentPage
                                         state.pendingMarkups.filter { it.pageIndex == page }.forEach { m ->
-                                            drawRect(
-                                                color = Color(0x55FFEB3B),
-                                                topLeft = Offset(m.normalizedX * size.width, m.normalizedY * size.height),
-                                                size = androidx.compose.ui.geometry.Size(m.normalizedWidth * size.width, m.normalizedHeight * size.height)
+                                            val lx = m.normalizedX * size.width
+                                            val ly = m.normalizedY * size.height
+                                            val lw = m.normalizedWidth * size.width
+                                            val lh = m.normalizedHeight * size.height
+                                            when (m.type) {
+                                                MarkupType.HIGHLIGHT -> drawRect(Color(0x55FFEB3B), Offset(lx, ly), androidx.compose.ui.geometry.Size(lw, lh))
+                                                MarkupType.UNDERLINE -> drawLine(Color(0xFF0D9488), Offset(lx, ly + lh), Offset(lx + lw, ly + lh), strokeWidth = 2.5f)
+                                                MarkupType.STRIKETHROUGH -> drawLine(Color(0xFFBE123C), Offset(lx, ly + lh * 0.5f), Offset(lx + lw, ly + lh * 0.5f), strokeWidth = 2.5f)
+                                                MarkupType.SQUIGGLY -> drawLine(Color(0xFF0D9488), Offset(lx, ly + lh), Offset(lx + lw, ly + lh), strokeWidth = 2.0f)
+                                            }
+                                        }
+                                        state.pendingInkStrokes.filter { it.pageIndex == page }.forEach { st ->
+                                            for (k in 0 until st.points.size - 1) {
+                                                val p1 = st.points[k]
+                                                val p2 = st.points[k + 1]
+                                                drawLine(
+                                                    color = Color(0xFFBE123C),
+                                                    start = Offset(p1.x * size.width, p1.y * size.height),
+                                                    end = Offset(p2.x * size.width, p2.y * size.height),
+                                                    strokeWidth = 2.5f
+                                                )
+                                            }
+                                        }
+                                        for (k in 0 until activeInkPoints.size - 1) {
+                                            val p1 = activeInkPoints[k]
+                                            val p2 = activeInkPoints[k + 1]
+                                            drawLine(
+                                                color = Color(0xFFBE123C),
+                                                start = Offset(p1.x * size.width, p1.y * size.height),
+                                                end = Offset(p2.x * size.width, p2.y * size.height),
+                                                strokeWidth = 2.5f
                                             )
                                         }
                                         state.pendingTextEdits.filter { it.pageIndex == page }.forEach { t ->
@@ -678,15 +767,20 @@ fun CenterPdfCanvas(
                                             val sy = s.startY * size.height
                                             val ex = s.endX * size.width
                                             val ey = s.endY * size.height
-                                            if (s.kind == ShapeKind.RECTANGLE) {
-                                                drawRect(
+                                            when (s.kind) {
+                                                ShapeKind.RECTANGLE, ShapeKind.CALLOUT -> drawRect(
                                                     color = Color(0xFFBE123C),
                                                     topLeft = Offset(minOf(sx, ex), minOf(sy, ey)),
                                                     size = androidx.compose.ui.geometry.Size(kotlin.math.abs(ex - sx), kotlin.math.abs(ey - sy)),
                                                     style = Stroke(width = 2.5f)
                                                 )
-                                            } else {
-                                                drawLine(
+                                                ShapeKind.OVAL -> drawOval(
+                                                    color = Color(0xFFBE123C),
+                                                    topLeft = Offset(minOf(sx, ex), minOf(sy, ey)),
+                                                    size = androidx.compose.ui.geometry.Size(kotlin.math.abs(ex - sx), kotlin.math.abs(ey - sy)),
+                                                    style = Stroke(width = 2.5f)
+                                                )
+                                                else -> drawLine(
                                                     color = Color(0xFFBE123C),
                                                     start = Offset(sx, sy),
                                                     end = Offset(ex, ey),
@@ -702,11 +796,17 @@ fun CenterPdfCanvas(
                                             )
                                         }
                                         state.pendingAnnotations.filter { it.pageIndex == page }.forEach { a ->
-                                            if (a is com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem.TextStamp) {
-                                                drawRect(
+                                            when (a) {
+                                                is com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem.TextStamp -> drawRect(
                                                     color = Color(0xFFBE123C),
                                                     topLeft = Offset(a.normalizedX * size.width, a.normalizedY * size.height),
                                                     size = androidx.compose.ui.geometry.Size(96f, 28f),
+                                                    style = Stroke(width = 2f)
+                                                )
+                                                is com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem.SignatureStamp -> drawRect(
+                                                    color = Color(0xFF0D9488),
+                                                    topLeft = Offset(a.normalizedX * size.width, a.normalizedY * size.height),
+                                                    size = androidx.compose.ui.geometry.Size(a.normalizedWidth * size.width, a.normalizedHeight * size.height),
                                                     style = Stroke(width = 2f)
                                                 )
                                             }
@@ -720,6 +820,21 @@ fun CenterPdfCanvas(
                                         }
                                     }
                                 }
+                            }
+                        }
+
+                        state.splitPageBitmap?.let { splitBmp ->
+                            Surface(
+                                shadowElevation = 4.dp,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                                color = Color.White
+                            ) {
+                                Image(
+                                    bitmap = splitBmp,
+                                    contentDescription = "Split View Page 1",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.height(680.dp)
+                                )
                             }
                         }
 

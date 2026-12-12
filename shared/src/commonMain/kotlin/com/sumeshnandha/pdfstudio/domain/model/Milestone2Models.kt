@@ -85,6 +85,8 @@ data class AcroFormFieldItem(
 enum class ExportFormat(val extension: String, val label: String) {
     TXT("txt", "Plain Text (.txt)"),
     MARKDOWN("md", "Markdown (.md)"),
+    HTML("html", "HTML (.html)"),
+    XML("xml", "XML (.xml)"),
     CSV("csv", "Table CSV (.csv)"),
     XLSX("xlsx", "Excel (.xlsx)"),
     DOCX("docx", "Word (.docx)"),
@@ -94,13 +96,17 @@ enum class ExportFormat(val extension: String, val label: String) {
 
 enum class MarkupType {
     HIGHLIGHT,
-    UNDERLINE
+    UNDERLINE,
+    STRIKETHROUGH,
+    SQUIGGLY
 }
 
 enum class ShapeKind {
     RECTANGLE,
     ARROW,
-    LINE
+    LINE,
+    OVAL,
+    CALLOUT
 }
 
 data class NormalizedPoint(val x: Float, val y: Float)
@@ -205,6 +211,28 @@ data class CompareResult(
     val averageDiffPercent: Float,
     val textDiffLines: List<String>,
     val diffPreviewBitmap: PlatformBitmap?
+)
+
+data class HeaderFooterOptions(
+    val headerLeft: String = "",
+    val headerCenter: String = "",
+    val headerRight: String = "",
+    val footerLeft: String = "",
+    val footerCenter: String = "",
+    val footerRight: String = "",
+    val fontSizePt: Float = 9.5f
+)
+
+data class PdfPermissionOptions(
+    val allowPrint: Boolean = true,
+    val allowCopy: Boolean = false,
+    val allowModify: Boolean = false
+)
+
+data class SavedSignatureItem(
+    val id: String,
+    val name: String,
+    val imagePath: String
 )
 
 data class BatchJobResult(

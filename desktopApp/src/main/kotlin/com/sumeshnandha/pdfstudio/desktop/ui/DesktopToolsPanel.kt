@@ -49,11 +49,13 @@ import com.sumeshnandha.pdfstudio.domain.model.BatesNumberOptions
 import com.sumeshnandha.pdfstudio.domain.model.CompressionLevel
 import com.sumeshnandha.pdfstudio.domain.model.CropScope
 import com.sumeshnandha.pdfstudio.domain.model.ExportFormat
+import com.sumeshnandha.pdfstudio.domain.model.HeaderFooterOptions
 import com.sumeshnandha.pdfstudio.domain.model.ImagePageSize
 import com.sumeshnandha.pdfstudio.domain.model.PageNumberOptions
 import com.sumeshnandha.pdfstudio.domain.model.PaperLineSpacingMm
 import com.sumeshnandha.pdfstudio.domain.model.PaperTemplateType
 import com.sumeshnandha.pdfstudio.domain.model.PaperTint
+import com.sumeshnandha.pdfstudio.domain.model.PdfPermissionOptions
 import com.sumeshnandha.pdfstudio.domain.model.PlatformRect
 import com.sumeshnandha.pdfstudio.domain.model.WatermarkOptions
 import com.sumeshnandha.pdfstudio.ui.theme.LocalBorderColor
@@ -240,6 +242,44 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Burst All Pages to Folder") }
+
+            var pagesPerSplit by remember { mutableStateOf("2") }
+            OutlinedTextField(
+                value = pagesPerSplit,
+                onValueChange = { pagesPerSplit = it },
+                label = { Text("Pages per chunk") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        pickFolder("Select Output Folder")?.let { dir ->
+                            val n = (pagesPerSplit.toIntOrNull() ?: 2).coerceAtLeast(1)
+                            state.runToolJob("Split by Page Count") {
+                                state.manipulator.splitByPageCount(src, dir, n).map { c -> "Created $c split PDFs in ${dir.name}" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Split Every N Pages") }
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        pickFolder("Select Output Folder")?.let { dir ->
+                            state.runToolJob("Split by Top-Level Bookmarks") {
+                                state.manipulator.splitByTopLevelBookmarks(src, dir).map { c ->
+                                    if (c == 0) "No top-level bookmarks found in PDF." else "Split into $c bookmark chapters"
+                                }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Split by Bookmarks") }
         }
 
         DesktopToolId.CROP_TRIM -> {
@@ -278,6 +318,32 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Auto-Trim White Margins") }
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        saveFile("Normalize Pages to A4", "${src.nameWithoutExtension}_a4.pdf")?.let { out ->
+                            state.runToolJob("Normalize Pages to A4", openOutputOnSuccess = out) {
+                                state.manipulator.normalizePageSizes(src, out, ImagePageSize.A4).map { "Normalized to A4 -> ${out.name}" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Normalize Mixed Sizes -> A4") }
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        saveFile("Save Flattened PDF", "${src.nameWithoutExtension}_flat.pdf")?.let { out ->
+                            state.runToolJob("Flatten Annotations & Forms", openOutputOnSuccess = out) {
+                                state.manipulator.flattenExistingPdf(src, out).map { "Flattened -> ${out.name}" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Flatten Existing Forms & Markups") }
         }
 
         DesktopToolId.WATERMARK_NUMBERS -> {
@@ -337,6 +403,29 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Apply Bates Numbering") }
+
+            HorizontalDivider()
+            var headerText by remember { mutableStateOf("CONFIDENTIAL") }
+            var footerText by remember { mutableStateOf("Page {page} of {total}") }
+            OutlinedTextField(value = headerText, onValueChange = { headerText = it }, label = { Text("Header Center") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = footerText, onValueChange = { footerText = it }, label = { Text("Footer Right") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        saveFile("Save Header/Footer PDF", "${src.nameWithoutExtension}_hf.pdf")?.let { out ->
+                            state.runToolJob("Add Headers & Footers", openOutputOnSuccess = out) {
+                                state.manipulator.addHeadersAndFooters(
+                                    src,
+                                    out,
+                                    HeaderFooterOptions(headerCenter = headerText, footerRight = footerText)
+                                ).map { "Added headers/footers -> ${out.name}" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Apply Headers & Footers") }
         }
 
         DesktopToolId.COMPRESS -> {
@@ -386,6 +475,9 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
 
         DesktopToolId.LOCK_UNLOCK -> {
             var pwd by remember { mutableStateOf("") }
+            var allowPrint by remember { mutableStateOf(true) }
+            var allowCopy by remember { mutableStateOf(false) }
+            var allowModify by remember { mutableStateOf(false) }
             OutlinedTextField(
                 value = pwd,
                 onValueChange = { pwd = it },
@@ -393,12 +485,23 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            OutlinedButton(onClick = { allowPrint = !allowPrint }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (allowPrint) "✓ Allow Print" else "Block Print")
+            }
+            OutlinedButton(onClick = { allowCopy = !allowCopy }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (allowCopy) "✓ Allow Copy Text" else "Block Copy Text")
+            }
+            OutlinedButton(onClick = { allowModify = !allowModify }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (allowModify) "✓ Allow Modify" else "Block Modify")
+            }
             Button(
                 onClick = {
                     val src = activeFile ?: return@Button
                     val out = saveFile("Save Encrypted PDF", "${src.nameWithoutExtension}_locked.pdf") ?: return@Button
                     state.runToolJob("Lock PDF (AES-256)", openOutputOnSuccess = out) {
-                        state.manipulator.protectPdf(src, out, pwd).map { "Locked -> ${out.name}" }
+                        state.manipulator.protectPdf(
+                            src, out, pwd, pwd, PdfPermissionOptions(allowPrint, allowCopy, allowModify)
+                        ).map { "Locked -> ${out.name}" }
                     }
                 },
                 enabled = activeFile != null && pwd.isNotEmpty(),
@@ -431,6 +534,20 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Clean Hidden Metadata") }
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        saveFile("Save Sanitized PDF", "${src.nameWithoutExtension}_sanitized.pdf")?.let { out ->
+                            state.runToolJob("Full Sanitization", openOutputOnSuccess = out) {
+                                state.manipulator.sanitizeDocument(src, out)
+                                    .map { "Sanitized (metadata, comments, bookmarks, JS) -> ${out.name}" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Full Sanitization (All Hidden Data)") }
             OutlinedButton(
                 onClick = {
                     activeFile?.let { src ->
@@ -478,8 +595,14 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 CanvasOverlayMode.STAMP to "Stamp Box",
                 CanvasOverlayMode.TEXT_NOTE to "Text Overlay",
                 CanvasOverlayMode.HIGHLIGHT to "Highlight Strip",
+                CanvasOverlayMode.UNDERLINE to "Underline",
+                CanvasOverlayMode.STRIKETHROUGH to "Strikethrough",
+                CanvasOverlayMode.SQUIGGLY to "Squiggly Line",
+                CanvasOverlayMode.INK_PENCIL to "Freehand Pencil (Drag)",
                 CanvasOverlayMode.SHAPE_RECT to "Rectangle Shape",
+                CanvasOverlayMode.SHAPE_OVAL to "Oval Shape",
                 CanvasOverlayMode.SHAPE_ARROW to "Arrow Shape",
+                CanvasOverlayMode.SHAPE_CALLOUT to "Callout Box",
                 CanvasOverlayMode.STICKY_NOTE to "Sticky Note",
                 CanvasOverlayMode.REDACT_BOX to "True Redact Box"
             ).forEach { (mode, label) ->
@@ -490,7 +613,52 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                     Text(if (state.overlayMode == mode) "✓ Active: $label" else label)
                 }
             }
+            HorizontalDivider()
+            Text("Dynamic Date Stamps:", style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                val today = java.time.LocalDate.now().toString()
+                listOf("APPROVED • $today", "PAID • $today").forEach { preset ->
+                    OutlinedButton(
+                        onClick = {
+                            state.overlayLabelText = preset
+                            state.overlayMode = CanvasOverlayMode.STAMP
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(preset.substringBefore(" ")) }
+                }
+            }
+            HorizontalDivider()
+            Text("Signature Vault (${state.savedSignatures.size}):", style = MaterialTheme.typography.labelMedium)
+            OutlinedButton(
+                onClick = {
+                    val img = pickFile("Import Signature Image", "png", "jpg", "jpeg")
+                    if (img != null) {
+                        state.runToolJob("Import Signature") {
+                            state.signatureVault.importSignatureImage(img).map { saved ->
+                                state.refreshSignatures()
+                                state.selectedSignaturePath = saved.imagePath
+                                state.overlayMode = CanvasOverlayMode.SIGNATURE_IMAGE
+                                "Imported signature '${saved.name}' (click page to place)"
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("+ Import Signature (White-BG Removed)") }
+            state.savedSignatures.forEach { sig ->
+                OutlinedButton(
+                    onClick = {
+                        state.selectedSignaturePath = sig.imagePath
+                        state.overlayMode = CanvasOverlayMode.SIGNATURE_IMAGE
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val isSel = state.overlayMode == CanvasOverlayMode.SIGNATURE_IMAGE && state.selectedSignaturePath == sig.imagePath
+                    Text(if (isSel) "✓ Place: ${sig.name}" else "Place: ${sig.name}")
+                }
+            }
             val pendingCount = state.pendingTextEdits.size + state.pendingMarkups.size +
+                state.pendingInkStrokes.size +
                 state.pendingShapes.size + state.pendingStickyNotes.size +
                 state.pendingAnnotations.size + state.pendingRedactions.values.sumOf { it.size }
             Text("Pending overlays: $pendingCount", style = MaterialTheme.typography.labelMedium)
@@ -808,6 +976,32 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = inDir != null && outDir != null,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Batch Export to Markdown") }
+            OutlinedButton(
+                onClick = {
+                    val i = inDir
+                    val o = outDir
+                    if (i != null && o != null) {
+                        state.runToolJob("Batch Bates Numbering") {
+                            Result.success(state.batchRunner.runBatchBates(i, o, "BATCH-").summary)
+                        }
+                    }
+                },
+                enabled = inDir != null && outDir != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Batch Continuous Bates #") }
+            OutlinedButton(
+                onClick = {
+                    val i = inDir
+                    val o = outDir
+                    if (i != null && o != null) {
+                        state.runToolJob("Batch Searchable OCR (eng)") {
+                            Result.success(state.batchRunner.runBatchOcr(i, o, state.ocrEngine, "eng").summary)
+                        }
+                    }
+                },
+                enabled = inDir != null && outDir != null && "eng" in state.installedOcrPacks,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Batch Searchable OCR (eng)") }
         }
     }
 }

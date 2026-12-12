@@ -4,6 +4,7 @@ import com.sumeshnandha.pdfstudio.domain.model.AcroFormFieldItem
 import com.sumeshnandha.pdfstudio.domain.model.AcroFormFieldType
 import com.sumeshnandha.pdfstudio.domain.model.BatesNumberOptions
 import com.sumeshnandha.pdfstudio.domain.model.CropScope
+import com.sumeshnandha.pdfstudio.domain.model.HeaderFooterOptions
 import com.sumeshnandha.pdfstudio.domain.model.ImagePageSize
 import com.sumeshnandha.pdfstudio.domain.model.MarkupType
 import com.sumeshnandha.pdfstudio.domain.model.PageNumberOptions
@@ -12,6 +13,7 @@ import com.sumeshnandha.pdfstudio.domain.model.PaperTemplateType
 import com.sumeshnandha.pdfstudio.domain.model.PaperTint
 import com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem
 import com.sumeshnandha.pdfstudio.domain.model.PdfInkStrokeItem
+import com.sumeshnandha.pdfstudio.domain.model.PdfPermissionOptions
 import com.sumeshnandha.pdfstudio.domain.model.PdfShapeAnnotation
 import com.sumeshnandha.pdfstudio.domain.model.PdfStickyNote
 import com.sumeshnandha.pdfstudio.domain.model.PdfTextEditItem
@@ -291,13 +293,20 @@ class DesktopPdfManipulator {
         sourceFile: File,
         outputFile: File,
         userPassword: String,
-        ownerPassword: String = userPassword
+        ownerPassword: String = userPassword,
+        permissions: PdfPermissionOptions = PdfPermissionOptions()
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             require(userPassword.isNotEmpty()) { "Password cannot be empty." }
             outputFile.parentFile?.mkdirs()
             PDDocument.load(sourceFile).use { doc ->
-                val ap = AccessPermission()
+                val ap = AccessPermission().apply {
+                    setCanPrint(permissions.allowPrint)
+                    setCanExtractContent(permissions.allowCopy)
+                    setCanModify(permissions.allowModify)
+                    setCanModifyAnnotations(permissions.allowModify)
+                    setCanFillInForm(permissions.allowModify)
+                }
                 val policy = StandardProtectionPolicy(ownerPassword, userPassword, ap).apply {
                     encryptionKeyLength = 256
                 }
@@ -332,6 +341,186 @@ class DesktopPdfManipulator {
                 }
             }
         }
+
+    suspend fun sanitizeDocument(sourceFile: File, outputFile: File): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                outputFile.parentFile?.mkdirs()
+                PDDocument.load(sourceFile).use { doc ->
+                    doc.documentInformation = org.apache.pdfbox.pdmodel.PDDocumentInformation()
+                    doc.documentCatalog.metadata = null
+                    doc.documentCatalog.documentOutline = null
+                    doc.documentCatalog.setOpenAction(null)
+                    doc.documentCatalog.names = null
+                    for (page in doc.pages) {
+                        page.annotations = emptyList()
+                    }
+                    doc.save(outputFile)
+                }
+            }
+        }
+
+    suspend fun flattenExistingPdf(sourceFile: File, outputFile: File): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                outputFile.parentFile?.mkdirs()
+                PDDocument.load(sourceFile).use { doc ->
+                    doc.documentCatalog?.acroForm?.flatten()
+                    for (page in doc.pages) {
+                        page.annotations = emptyList()
+                    }
+                    doc.save(outputFile)
+                }
+            }
+        }
+
+    suspend fun splitByPageCount(
+        sourceFile: File,
+        outputDir: File,
+        pagesPerSplit: Int
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(pagesPerSplit >= 1) { "Pages per split must be >= 1." }
+            outputDir.mkdirs()
+            val base = sourceFile.nameWithoutExtension
+            var filesCreated = 0
+            PDDocument.load(sourceFile).use { src ->
+                var start = 0
+                while (start < src.numberOfPages) {
+                    val end = (start + pagesPerSplit).coerceAtMost(src.numberOfPages)
+                    PDDocument().use { chunk ->
+                        for (p in start until end) {
+                            chunk.importPage(src.getPage(p))
+                        }
+                        filesCreated++
+                        chunk.save(File(outputDir, "${base}_part_$filesCreated.pdf"))
+                    }
+                    start = end
+                }
+            }
+            filesCreated
+        }
+    }
+
+    suspend fun splitByTopLevelBookmarks(
+        sourceFile: File,
+        outputDir: File
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            outputDir.mkdirs()
+            val base = sourceFile.nameWithoutExtension
+            PDDocument.load(sourceFile).use { src ->
+                val outline = src.documentCatalog?.documentOutline
+                val startPages = mutableListOf<Pair<Int, String>>()
+                var node = outline?.firstChild
+                while (node != null) {
+                    val destPage = runCatching { node.findDestinationPage(src) }.getOrNull()
+                    val idx = if (destPage != null) src.pages.indexOf(destPage) else -1
+                    if (idx >= 0) {
+                        val safeTitle = node.title.orEmpty().replace(Regex("[^a-zA-Z0-9_-]"), "_").take(32)
+                        startPages += idx to safeTitle.ifBlank { "section_${startPages.size + 1}" }
+                    }
+                    node = node.nextSibling
+                }
+                val sorted = startPages.distinctBy { it.first }.sortedBy { it.first }
+                if (sorted.isEmpty()) {
+                    return@use 0
+                }
+                var count = 0
+                for (i in sorted.indices) {
+                    val s = sorted[i].first
+                    val e = if (i + 1 < sorted.size) sorted[i + 1].first else src.numberOfPages
+                    if (s < e) {
+                        PDDocument().use { part ->
+                            for (p in s until e) {
+                                part.importPage(src.getPage(p))
+                            }
+                            count++
+                            part.save(File(outputDir, "${base}_${count}_${sorted[i].second}.pdf"))
+                        }
+                    }
+                }
+                count
+            }
+        }
+    }
+
+    suspend fun normalizePageSizes(
+        sourceFile: File,
+        outputFile: File,
+        targetSize: ImagePageSize = ImagePageSize.A4
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            outputFile.parentFile?.mkdirs()
+            val targetRect = if (targetSize == ImagePageSize.LETTER) PDRectangle.LETTER else PDRectangle.A4
+            PDDocument.load(sourceFile).use { src ->
+                val renderer = PDFRenderer(src)
+                PDDocument().use { dst ->
+                    for (i in 0 until src.numberOfPages) {
+                        val newPage = PDPage(targetRect)
+                        dst.addPage(newPage)
+                        val rendered = renderer.renderImageWithDPI(i, 144f, ImageType.RGB)
+                        val xObj = JPEGFactory.createFromImage(dst, rendered, 0.90f)
+                        val scale = minOf(targetRect.width / rendered.width, targetRect.height / rendered.height)
+                        val dw = rendered.width * scale
+                        val dh = rendered.height * scale
+                        val dx = (targetRect.width - dw) / 2f
+                        val dy = (targetRect.height - dh) / 2f
+                        PDPageContentStream(dst, newPage).use { cs ->
+                            cs.drawImage(xObj, dx, dy, dw, dh)
+                        }
+                    }
+                    dst.save(outputFile)
+                }
+            }
+        }
+    }
+
+    suspend fun addHeadersAndFooters(
+        sourceFile: File,
+        outputFile: File,
+        options: HeaderFooterOptions
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            outputFile.parentFile?.mkdirs()
+            PDDocument.load(sourceFile).use { doc ->
+                val total = doc.numberOfPages
+                doc.pages.forEachIndexed { idx, page ->
+                    val box = page.cropBox ?: page.mediaBox
+                    val font = PDType1Font.HELVETICA
+                    val size = options.fontSizePt
+                    val topY = box.upperRightY - 22f
+                    val botY = box.lowerLeftY + 18f
+
+                    fun expand(raw: String) = encodeSafeForType1(
+                        raw.replace("{page}", "${idx + 1}").replace("{total}", "$total")
+                    )
+
+                    PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
+                        cs.setFont(font, size)
+                        cs.setNonStrokingColor(Color(45, 45, 45))
+                        val entries = listOf(
+                            Triple(expand(options.headerLeft), box.lowerLeftX + 28f, topY),
+                            Triple(expand(options.headerCenter), box.lowerLeftX + box.width / 2f - (font.getStringWidth(expand(options.headerCenter)) / 1000f * size) / 2f, topY),
+                            Triple(expand(options.headerRight), box.upperRightX - 28f - (font.getStringWidth(expand(options.headerRight)) / 1000f * size), topY),
+                            Triple(expand(options.footerLeft), box.lowerLeftX + 28f, botY),
+                            Triple(expand(options.footerCenter), box.lowerLeftX + box.width / 2f - (font.getStringWidth(expand(options.footerCenter)) / 1000f * size) / 2f, botY),
+                            Triple(expand(options.footerRight), box.upperRightX - 28f - (font.getStringWidth(expand(options.footerRight)) / 1000f * size), botY)
+                        )
+                        entries.forEach { (text, x, y) ->
+                            if (text.isNotBlank()) {
+                                cs.beginText()
+                                cs.newLineAtOffset(x, y)
+                                cs.showText(text)
+                                cs.endText()
+                            }
+                        }
+                    }
+                }
+                doc.save(outputFile)
+            }
+        }
+    }
 
     suspend fun trueRedact(
         sourceFile: File,
@@ -762,15 +951,38 @@ class DesktopPdfManipulator {
                             val y = box.lowerLeftY + box.height * (1f - m.normalizedY - m.normalizedHeight)
                             val w = box.width * m.normalizedWidth
                             val h = box.height * m.normalizedHeight
-                            if (m.type == MarkupType.HIGHLIGHT) {
-                                cs.addRect(x, y, w, h)
-                                cs.fill()
-                            } else {
-                                cs.setStrokingColor(Color((m.colorArgb and 0xFFFFFF).toInt()))
-                                cs.setLineWidth(1.8f)
-                                cs.moveTo(x, y)
-                                cs.lineTo(x + w, y)
-                                cs.stroke()
+                            when (m.type) {
+                                MarkupType.HIGHLIGHT -> {
+                                    cs.addRect(x, y, w, h)
+                                    cs.fill()
+                                }
+                                MarkupType.UNDERLINE -> {
+                                    cs.setStrokingColor(Color((m.colorArgb and 0xFFFFFF).toInt()))
+                                    cs.setLineWidth(1.8f)
+                                    cs.moveTo(x, y)
+                                    cs.lineTo(x + w, y)
+                                    cs.stroke()
+                                }
+                                MarkupType.STRIKETHROUGH -> {
+                                    cs.setStrokingColor(Color((m.colorArgb and 0xFFFFFF).toInt()))
+                                    cs.setLineWidth(1.8f)
+                                    cs.moveTo(x, y + h * 0.5f)
+                                    cs.lineTo(x + w, y + h * 0.5f)
+                                    cs.stroke()
+                                }
+                                MarkupType.SQUIGGLY -> {
+                                    cs.setStrokingColor(Color((m.colorArgb and 0xFFFFFF).toInt()))
+                                    cs.setLineWidth(1.3f)
+                                    var cx = x
+                                    var up = true
+                                    cs.moveTo(cx, y)
+                                    while (cx < x + w) {
+                                        cx = (cx + 4f).coerceAtMost(x + w)
+                                        cs.lineTo(cx, if (up) y + 3f else y)
+                                        up = !up
+                                    }
+                                    cs.stroke()
+                                }
                             }
                         }
 
@@ -813,8 +1025,34 @@ class DesktopPdfManipulator {
                             val ex = box.lowerLeftX + box.width * shape.endX
                             val ey = box.lowerLeftY + box.height * (1f - shape.endY)
                             when (shape.kind) {
-                                ShapeKind.RECTANGLE -> {
-                                    cs.addRect(minOf(sx, ex), minOf(sy, ey), kotlin.math.abs(ex - sx), kotlin.math.abs(ey - sy))
+                                ShapeKind.RECTANGLE, ShapeKind.CALLOUT -> {
+                                    val rx = minOf(sx, ex)
+                                    val ry = minOf(sy, ey)
+                                    val rw = kotlin.math.abs(ex - sx)
+                                    val rh = kotlin.math.abs(ey - sy)
+                                    cs.addRect(rx, ry, rw, rh)
+                                    cs.stroke()
+                                    if (shape.kind == ShapeKind.CALLOUT) {
+                                        cs.moveTo(rx, ry + rh * 0.5f)
+                                        cs.lineTo(rx - 18f, ry - 12f)
+                                        cs.stroke()
+                                    }
+                                }
+                                ShapeKind.OVAL -> {
+                                    val rx = minOf(sx, ex)
+                                    val ry = minOf(sy, ey)
+                                    val rw = kotlin.math.abs(ex - sx)
+                                    val rh = kotlin.math.abs(ey - sy)
+                                    val k = 0.5522847f
+                                    val ox = (rw / 2f) * k
+                                    val oy = (rh / 2f) * k
+                                    val xm = rx + rw / 2f
+                                    val ym = ry + rh / 2f
+                                    cs.moveTo(rx, ym)
+                                    cs.curveTo(rx, ym + oy, xm - ox, ry + rh, xm, ry + rh)
+                                    cs.curveTo(xm + ox, ry + rh, rx + rw, ym + oy, rx + rw, ym)
+                                    cs.curveTo(rx + rw, ym - oy, xm + ox, ry, xm, ry)
+                                    cs.curveTo(xm - ox, ry, rx, ym - oy, rx, ym)
                                     cs.stroke()
                                 }
                                 ShapeKind.LINE -> {

@@ -1,7 +1,9 @@
 package com.sumeshnandha.pdfstudio.data.desktop
 
+import com.sumeshnandha.pdfstudio.domain.model.BatesNumberOptions
 import com.sumeshnandha.pdfstudio.domain.model.BatchJobResult
 import com.sumeshnandha.pdfstudio.domain.model.ExportFormat
+import com.sumeshnandha.pdfstudio.domain.model.PdfPermissionOptions
 import com.sumeshnandha.pdfstudio.domain.model.WatermarkOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -109,6 +111,42 @@ class DesktopPdfExporter {
                             sb.append(stripper.getText(doc).trim()).append("\n\n")
                         }
                         outputFile.writeText(sb.toString(), StandardCharsets.UTF_8)
+                    }
+                    ExportFormat.HTML -> {
+                        val stripper = PDFTextStripper()
+                        val body = buildString {
+                            append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>${escapeXml(title)}</title>")
+                            append("<style>body{font-family:Segoe UI,Arial,sans-serif;max-width:860px;margin:32px auto;line-height:1.6;color:#181614;background:#F7F5F0}section{background:#fff;padding:24px;margin-bottom:20px;border:1px solid #E5E0D8;border-radius:8px}</style></head><body>")
+                            append("<h1>${escapeXml(title)}</h1>")
+                            for (i in 1..doc.numberOfPages) {
+                                stripper.startPage = i
+                                stripper.endPage = i
+                                append("<section><h3>Page $i</h3>")
+                                stripper.getText(doc).lines().forEach { line ->
+                                    if (line.isNotBlank()) append("<p>${escapeXml(line)}</p>")
+                                }
+                                append("</section>")
+                            }
+                            append("</body></html>")
+                        }
+                        outputFile.writeText(body, StandardCharsets.UTF_8)
+                    }
+                    ExportFormat.XML -> {
+                        val stripper = PDFTextStripper()
+                        val xml = buildString {
+                            append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<document title=\"${escapeXml(title)}\" pages=\"${doc.numberOfPages}\">\n")
+                            for (i in 1..doc.numberOfPages) {
+                                stripper.startPage = i
+                                stripper.endPage = i
+                                append("  <page number=\"$i\">\n")
+                                stripper.getText(doc).lines().forEach { line ->
+                                    if (line.isNotBlank()) append("    <line>${escapeXml(line)}</line>\n")
+                                }
+                                append("  </page>\n")
+                            }
+                            append("</document>")
+                        }
+                        outputFile.writeText(xml, StandardCharsets.UTF_8)
                     }
                     ExportFormat.CSV -> {
                         val stripper = TableClusteringStripper()
@@ -423,6 +461,56 @@ class DesktopBatchRunner(
             exporter.export(file, out, format).onSuccess { ok++ }.onFailure { fail++ }
         }
         return BatchJobResult(pdfs.size, ok, fail, "Exported $ok/${pdfs.size} PDFs to .${format.extension}")
+    }
+
+    suspend fun runBatchBates(inputDir: File, outputDir: File, prefix: String): BatchJobResult {
+        val pdfs = listPdfs(inputDir)
+        outputDir.mkdirs()
+        var ok = 0
+        var fail = 0
+        var runningStart = 1
+        pdfs.forEach { file ->
+            val out = File(outputDir, "${file.nameWithoutExtension}_bates.pdf")
+            val pageCount = runCatching { PDDocument.load(file).use { it.numberOfPages } }.getOrDefault(1)
+            manipulator.addBatesNumbers(file, out, BatesNumberOptions(prefix = prefix, startNumber = runningStart))
+                .onSuccess {
+                    ok++
+                    runningStart += pageCount
+                }
+                .onFailure { fail++ }
+        }
+        return BatchJobResult(pdfs.size, ok, fail, "Applied continuous Bates # to $ok/${pdfs.size} PDFs")
+    }
+
+    suspend fun runBatchProtect(inputDir: File, outputDir: File, password: String): BatchJobResult {
+        val pdfs = listPdfs(inputDir)
+        outputDir.mkdirs()
+        var ok = 0
+        var fail = 0
+        pdfs.forEach { file ->
+            val out = File(outputDir, "${file.nameWithoutExtension}_locked.pdf")
+            manipulator.protectPdf(file, out, password, password, PdfPermissionOptions())
+                .onSuccess { ok++ }
+                .onFailure { fail++ }
+        }
+        return BatchJobResult(pdfs.size, ok, fail, "Encrypted $ok/${pdfs.size} PDFs (AES-256)")
+    }
+
+    suspend fun runBatchOcr(
+        inputDir: File,
+        outputDir: File,
+        ocrEngine: DesktopOcrEngine,
+        langCode: String = "eng"
+    ): BatchJobResult {
+        val pdfs = listPdfs(inputDir)
+        outputDir.mkdirs()
+        var ok = 0
+        var fail = 0
+        pdfs.forEach { file ->
+            val out = File(outputDir, "${file.nameWithoutExtension}_ocr.pdf")
+            ocrEngine.makePdfSearchableOcr(file, out, langCode).onSuccess { ok++ }.onFailure { fail++ }
+        }
+        return BatchJobResult(pdfs.size, ok, fail, "OCR completed on $ok/${pdfs.size} PDFs ($langCode)")
     }
 
     private fun listPdfs(dir: File): List<File> =

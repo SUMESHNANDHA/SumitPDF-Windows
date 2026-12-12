@@ -99,6 +99,14 @@ fun main(args: Array<String>) = application {
                     workspaceState.switchToNextTab(reverse = event.isShiftPressed)
                     true
                 }
+                event.key == Key.F11 -> {
+                    workspaceState.isPresentationMode = !workspaceState.isPresentationMode
+                    true
+                }
+                event.key == Key.Escape && workspaceState.isPresentationMode -> {
+                    workspaceState.isPresentationMode = false
+                    true
+                }
                 event.key == Key.Delete -> {
                     workspaceState.deleteCurrentPage()
                     true
@@ -153,29 +161,31 @@ fun main(args: Array<String>) = application {
                 }
             } else {
                 Column(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
-                    DesktopRibbonBar(
-                        state = workspaceState,
-                        onOpenFileClick = {
-                            pickPdfFile(window)?.let { workspaceState.openFile(it) }
-                        },
-                        onSaveAsClick = {
-                            savePdfFile(workspaceState.activeDoc?.title, window)?.let {
-                                workspaceState.saveActiveCopy(it)
+                    if (!workspaceState.isPresentationMode) {
+                        DesktopRibbonBar(
+                            state = workspaceState,
+                            onOpenFileClick = {
+                                pickPdfFile(window)?.let { workspaceState.openFile(it) }
+                            },
+                            onSaveAsClick = {
+                                savePdfFile(workspaceState.activeDoc?.title, window)?.let {
+                                    workspaceState.saveActiveCopy(it)
+                                }
+                            },
+                            onSaveAnnotatedClick = { srcFile ->
+                                savePdfFile("${srcFile.nameWithoutExtension}_edited.pdf", window)?.let { out ->
+                                    workspaceState.applyPendingOverlaysAndSave(out)
+                                }
                             }
-                        },
-                        onSaveAnnotatedClick = { srcFile ->
-                            savePdfFile("${srcFile.nameWithoutExtension}_edited.pdf", window)?.let { out ->
-                                workspaceState.applyPendingOverlaysAndSave(out)
-                            }
-                        }
-                    )
-                    TabStripBar(state = workspaceState)
+                        )
+                        TabStripBar(state = workspaceState)
+                    }
 
                     Row(modifier = androidx.compose.ui.Modifier.weight(1f)) {
-                        if (workspaceState.showLeftRail && !workspaceState.isHomeTabActive) {
+                        if (!workspaceState.isPresentationMode && workspaceState.showLeftRail && !workspaceState.isHomeTabActive) {
                             LeftDocumentRail(state = workspaceState)
                         }
-                        if (workspaceState.isHomeTabActive) {
+                        if (workspaceState.isHomeTabActive && !workspaceState.isPresentationMode) {
                             HomeToolsDashboard(
                                 state = workspaceState,
                                 onOpenFileClick = {
@@ -192,12 +202,14 @@ fun main(args: Array<String>) = application {
                                 modifier = androidx.compose.ui.Modifier.weight(1f)
                             )
                         }
-                        if (workspaceState.showRightInspector) {
+                        if (!workspaceState.isPresentationMode && workspaceState.showRightInspector) {
                             RightInspectorPanel(state = workspaceState)
                         }
                     }
 
-                    BottomStatusBar(state = workspaceState)
+                    if (!workspaceState.isPresentationMode) {
+                        BottomStatusBar(state = workspaceState)
+                    }
                 }
             }
         }

@@ -36,14 +36,19 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DocumentScanner
+import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.DynamicForm
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.FormatListNumbered
+import androidx.compose.material.icons.rounded.FormatStrikethrough
+import androidx.compose.material.icons.rounded.FormatUnderlined
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Highlight
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LayersClear
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MergeType
@@ -52,6 +57,8 @@ import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Rectangle
 import androidx.compose.material.icons.rounded.SaveAs
 import androidx.compose.material.icons.rounded.Search
@@ -60,6 +67,7 @@ import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.VerticalSplit
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -211,6 +219,45 @@ fun DesktopRibbonBar(
                             hasDoc,
                             active = doc?.isNightFilter == true
                         ) { state.toggleNightFilter() }
+                        RibbonToolButton(
+                            Icons.Rounded.Description,
+                            "Reflow",
+                            palette.textViolet,
+                            hasDoc,
+                            active = state.isReaderReflowMode
+                        ) { state.toggleReaderReflow() }
+                        RibbonToolButton(
+                            Icons.Rounded.RecordVoiceOver,
+                            if (state.isSpeaking) "Stop TTS" else "Read Aloud",
+                            palette.textViolet,
+                            hasDoc,
+                            active = state.isSpeaking
+                        ) { state.toggleSpeaking() }
+                        RibbonToolButton(
+                            Icons.Rounded.Fullscreen,
+                            "Present (F11)",
+                            palette.slateNeutral,
+                            hasDoc
+                        ) { state.isPresentationMode = true }
+                        RibbonToolButton(
+                            Icons.Rounded.VerticalSplit,
+                            "Split View",
+                            palette.combineArrange,
+                            hasDoc,
+                            active = state.splitViewFile != null
+                        ) {
+                            if (state.splitViewFile != null) {
+                                state.openSplitViewFile(null)
+                            } else {
+                                val dialog = java.awt.FileDialog(null as java.awt.Frame?, "Open Second PDF for Split View", java.awt.FileDialog.LOAD).apply {
+                                    setFilenameFilter { _, name -> name.endsWith(".pdf", ignoreCase = true) }
+                                    isVisible = true
+                                }
+                                val d = dialog.directory
+                                val f = dialog.file
+                                if (d != null && f != null) state.openSplitViewFile(File(d, f))
+                            }
+                        }
                         RibbonToolButton(Icons.Rounded.BookmarkAdd, "Bookmark", palette.scanCreate, hasDoc) { state.addBookmarkForCurrentPage() }
                         RibbonDivider(borderColor)
                         RibbonToolButton(Icons.Rounded.Search, "Find", palette.textViolet, hasDoc) {
@@ -254,12 +301,43 @@ fun DesktopRibbonBar(
                             state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT)
                         }
                         RibbonToolButton(
-                            Icons.Rounded.Verified,
-                            "Stamp",
+                            Icons.Rounded.FormatUnderlined,
+                            "Underline",
+                            palette.shrinkProtect,
+                            hasDoc,
+                            active = state.overlayMode == CanvasOverlayMode.UNDERLINE
+                        ) {
+                            state.overlayMode = CanvasOverlayMode.UNDERLINE
+                            state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT)
+                        }
+                        RibbonToolButton(
+                            Icons.Rounded.FormatStrikethrough,
+                            "Strike",
                             palette.signCoral,
                             hasDoc,
-                            active = state.overlayMode == CanvasOverlayMode.STAMP
+                            active = state.overlayMode == CanvasOverlayMode.STRIKETHROUGH
                         ) {
+                            state.overlayMode = CanvasOverlayMode.STRIKETHROUGH
+                            state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT)
+                        }
+                        RibbonToolButton(
+                            Icons.Rounded.Draw,
+                            "Pencil",
+                            palette.signCoral,
+                            hasDoc,
+                            active = state.overlayMode == CanvasOverlayMode.INK_PENCIL
+                        ) {
+                            state.overlayMode = CanvasOverlayMode.INK_PENCIL
+                            state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT)
+                        }
+                        RibbonToolButton(
+                            Icons.Rounded.Verified,
+                            "Stamp / Sign",
+                            palette.signCoral,
+                            hasDoc,
+                            active = state.overlayMode == CanvasOverlayMode.STAMP || state.overlayMode == CanvasOverlayMode.SIGNATURE_IMAGE
+                        ) {
+                            state.refreshSignatures()
                             state.overlayMode = CanvasOverlayMode.STAMP
                             state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT)
                         }
@@ -271,6 +349,16 @@ fun DesktopRibbonBar(
                             active = state.overlayMode == CanvasOverlayMode.SHAPE_RECT
                         ) {
                             state.overlayMode = CanvasOverlayMode.SHAPE_RECT
+                            state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT)
+                        }
+                        RibbonToolButton(
+                            Icons.Rounded.RadioButtonUnchecked,
+                            "Oval",
+                            palette.combineArrange,
+                            hasDoc,
+                            active = state.overlayMode == CanvasOverlayMode.SHAPE_OVAL
+                        ) {
+                            state.overlayMode = CanvasOverlayMode.SHAPE_OVAL
                             state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT)
                         }
                         RibbonToolButton(
@@ -309,6 +397,7 @@ fun DesktopRibbonBar(
                             state.openToolInInspector(DesktopToolId.FORMS_DESIGNER)
                         }
                         val pendingCount = state.pendingTextEdits.size + state.pendingMarkups.size +
+                            state.pendingInkStrokes.size +
                             state.pendingShapes.size + state.pendingStickyNotes.size +
                             state.pendingAnnotations.size + state.pendingRedactions.values.sumOf { it.size }
                         if (pendingCount > 0 && doc != null) {
@@ -334,11 +423,14 @@ fun DesktopRibbonBar(
                         RibbonToolButton(Icons.Rounded.Crop, "Crop & Trim", palette.combineArrange, hasDoc) {
                             state.openToolInInspector(DesktopToolId.CROP_TRIM)
                         }
+                        RibbonToolButton(Icons.Rounded.LayersClear, "Flatten PDF", palette.shrinkProtect, hasDoc) {
+                            state.openToolInInspector(DesktopToolId.CROP_TRIM)
+                        }
                         RibbonDivider(borderColor)
                         RibbonToolButton(Icons.Rounded.WaterDrop, "Watermark", palette.combineArrange, hasDoc) {
                             state.openToolInInspector(DesktopToolId.WATERMARK_NUMBERS)
                         }
-                        RibbonToolButton(Icons.Rounded.FormatListNumbered, "Page # / Bates", palette.combineArrange, hasDoc) {
+                        RibbonToolButton(Icons.Rounded.FormatListNumbered, "Headers / Bates", palette.combineArrange, hasDoc) {
                             state.openToolInInspector(DesktopToolId.WATERMARK_NUMBERS)
                         }
                     }
