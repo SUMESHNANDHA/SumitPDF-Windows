@@ -30,6 +30,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.sumeshnandha.pdfstudio.desktop.ui.BottomStatusBar
 import com.sumeshnandha.pdfstudio.desktop.ui.CenterPdfCanvas
+import com.sumeshnandha.pdfstudio.desktop.ui.DesktopFileDialogs
 import com.sumeshnandha.pdfstudio.desktop.ui.DesktopRibbonBar
 import com.sumeshnandha.pdfstudio.desktop.ui.HomeToolsDashboard
 import com.sumeshnandha.pdfstudio.desktop.ui.LeftDocumentRail
@@ -222,27 +223,11 @@ fun main(args: Array<String>) = application {
     }
 }
 
-private fun pickPdfFile(parent: ComposeWindow? = null): File? {
-    val dialog = FileDialog(parent, "Open PDF", FileDialog.LOAD).apply {
-        setFilenameFilter { _, name -> name.endsWith(".pdf", ignoreCase = true) }
-        isMultipleMode = false
-        isVisible = true
-    }
-    val dir = dialog.directory ?: return null
-    val file = dialog.file ?: return null
-    return File(dir, file)
-}
+private fun pickPdfFile(parent: ComposeWindow? = null): File? =
+    DesktopFileDialogs.pickFile("Open PDF", "pdf")
 
-private fun savePdfFile(suggestedName: String?, parent: ComposeWindow? = null): File? {
-    val dialog = FileDialog(parent, "Save PDF As", FileDialog.SAVE).apply {
-        file = suggestedName ?: "document.pdf"
-        isVisible = true
-    }
-    val dir = dialog.directory ?: return null
-    val file = dialog.file ?: return null
-    val out = File(dir, file)
-    return if (out.extension.equals("pdf", ignoreCase = true)) out else File(out.parentFile, "${out.name}.pdf")
-}
+private fun savePdfFile(suggestedName: String?, parent: ComposeWindow? = null): File? =
+    DesktopFileDialogs.saveFile("Save PDF As", suggestedName ?: "document.pdf", "pdf")
 
 private fun installFileDropTarget(window: ComposeWindow, onFilesDropped: (List<File>) -> Unit) {
     DropTarget(window.contentPane, object : DropTargetAdapter() {

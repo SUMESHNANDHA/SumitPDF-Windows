@@ -191,6 +191,7 @@ class DesktopWorkspaceState(
     var lastPdfAReport by mutableStateOf<PdfAValidationReport?>(null)
     var isVisualPageGridOpen by mutableStateOf(false)
     var activePolygonPoints by mutableStateOf<List<NormalizedPoint>>(emptyList())
+    var selectedOverlayId by mutableStateOf<String?>(null)
 
     var activeLayers by mutableStateOf<List<PdfLayerItem>>(emptyList())
     var activeAttachments by mutableStateOf<List<PdfAttachmentItem>>(emptyList())
@@ -1043,6 +1044,82 @@ class DesktopWorkspaceState(
             n.pageIndex == page && kotlin.math.abs(n.normalizedX - nx) < tol && kotlin.math.abs(n.normalizedY - ny) < tol
         }
         statusMessage = "Erased matching markups near click."
+    }
+
+    fun selectOverlayAt(nx: Float, ny: Float): Boolean {
+        val page = activeDoc?.currentPage ?: return false
+        pendingTextEdits.lastOrNull {
+            it.pageIndex == page && nx in it.normalizedX..(it.normalizedX + it.normalizedWidth) &&
+                ny in it.normalizedY..(it.normalizedY + it.normalizedHeight)
+        }?.let { selectedOverlayId = it.id; return true }
+
+        pendingAnnotations.lastOrNull { ann ->
+            if (ann.pageIndex != page) return@lastOrNull false
+            when (ann) {
+                is PdfAnnotationItem.SignatureStamp -> nx in ann.normalizedX..(ann.normalizedX + ann.normalizedWidth) &&
+                    ny in ann.normalizedY..(ann.normalizedY + ann.normalizedHeight)
+                is PdfAnnotationItem.TextStamp -> nx in ann.normalizedX..(ann.normalizedX + 0.16f) &&
+                    ny in ann.normalizedY..(ann.normalizedY + 0.05f)
+            }
+        }?.let { selectedOverlayId = it.id; return true }
+
+        pendingMarkups.lastOrNull {
+            it.pageIndex == page && nx in it.normalizedX..(it.normalizedX + it.normalizedWidth) &&
+                ny in it.normalizedY..(it.normalizedY + it.normalizedHeight)
+        }?.let { selectedOverlayId = it.id; return true }
+
+        selectedOverlayId = null
+        return false
+    }
+
+    fun moveSelectedOverlayBy(dx: Float, dy: Float) {
+        val id = selectedOverlayId ?: return
+        pendingTextEdits = pendingTextEdits.map {
+            if (it.id == id) it.copy(
+                normalizedX = (it.normalizedX + dx).coerceIn(0f, 1f - it.normalizedWidth),
+                normalizedY = (it.normalizedY + dy).coerceIn(0f, 1f - it.normalizedHeight)
+            ) else it
+        }
+        pendingMarkups = pendingMarkups.map {
+            if (it.id == id) it.copy(
+                normalizedX = (it.normalizedX + dx).coerceIn(0f, 1f - it.normalizedWidth),
+                normalizedY = (it.normalizedY + dy).coerceIn(0f, 1f - it.normalizedHeight)
+            ) else it
+        }
+        pendingAnnotations = pendingAnnotations.map { ann ->
+            if (ann.id != id) ann else when (ann) {
+                is PdfAnnotationItem.TextStamp -> ann.copy(
+                    normalizedX = (ann.normalizedX + dx).coerceIn(0f, 0.9f),
+                    normalizedY = (ann.normalizedY + dy).coerceIn(0f, 0.95f)
+                )
+                is PdfAnnotationItem.SignatureStamp -> ann.copy(
+                    normalizedX = (ann.normalizedX + dx).coerceIn(0f, 1f - ann.normalizedWidth),
+                    normalizedY = (ann.normalizedY + dy).coerceIn(0f, 1f - ann.normalizedHeight)
+                )
+            }
+        }
+    }
+
+    fun resizeSelectedOverlayBy(dw: Float, dh: Float) {
+        val id = selectedOverlayId ?: return
+        pendingTextEdits = pendingTextEdits.map {
+            if (it.id == id) it.copy(
+                normalizedWidth = (it.normalizedWidth + dw).coerceIn(0.06f, 0.9f),
+                normalizedHeight = (it.normalizedHeight + dh).coerceIn(0.025f, 0.5f)
+            ) else it
+        }
+        pendingMarkups = pendingMarkups.map {
+            if (it.id == id) it.copy(
+                normalizedWidth = (it.normalizedWidth + dw).coerceIn(0.05f, 0.9f),
+                normalizedHeight = (it.normalizedHeight + dh).coerceIn(0.015f, 0.4f)
+            ) else it
+        }
+        pendingAnnotations = pendingAnnotations.map { ann ->
+            if (ann.id == id && ann is PdfAnnotationItem.SignatureStamp) ann.copy(
+                normalizedWidth = (ann.normalizedWidth + dw).coerceIn(0.06f, 0.8f),
+                normalizedHeight = (ann.normalizedHeight + dh).coerceIn(0.03f, 0.5f)
+            ) else ann
+        }
     }
 
     fun clearPendingOverlays() {

@@ -118,22 +118,10 @@ fun VisualPageOrganizerView(
 
                 OutlinedButton(onClick = {
                     val src = File(doc.uriString)
-                    val pick = FileDialog(null as Frame?, "Insert External PDF", FileDialog.LOAD).apply {
-                        setFilenameFilter { _, name -> name.endsWith(".pdf", ignoreCase = true) }
-                        isVisible = true
-                    }
-                    val d = pick.directory
-                    val f = pick.file
-                    if (d != null && f != null) {
-                        val ext = File(d, f)
-                        val saveDlg = FileDialog(null as Frame?, "Save Merged PDF", FileDialog.SAVE).apply {
-                            file = "${src.nameWithoutExtension}_inserted.pdf"
-                            isVisible = true
-                        }
-                        val sd = saveDlg.directory
-                        val sf = saveDlg.file
-                        if (sd != null && sf != null) {
-                            val out = File(sd, sf)
+                    val ext = DesktopFileDialogs.pickFile("Insert External PDF", "pdf")
+                    if (ext != null) {
+                        val out = DesktopFileDialogs.saveFile("Save Merged PDF", "${src.nameWithoutExtension}_inserted.pdf", "pdf")
+                        if (out != null) {
                             val at = selectedIndices.firstOrNull()?.plus(1) ?: doc.pageCount
                             state.runToolJob("Insert PDF Pages", openOutputOnSuccess = out) {
                                 state.highDemandEngine.insertExternalPdfPages(src, ext, at, out)
@@ -146,14 +134,8 @@ fun VisualPageOrganizerView(
 
                 Button(onClick = {
                     val src = File(doc.uriString)
-                    val dlg = FileDialog(null as Frame?, "Save Organized PDF", FileDialog.SAVE).apply {
-                        file = "${src.nameWithoutExtension}_organized.pdf"
-                        isVisible = true
-                    }
-                    val d = dlg.directory
-                    val f = dlg.file
-                    if (d != null && f != null) {
-                        val out = File(d, f)
+                    val out = DesktopFileDialogs.saveFile("Save Organized PDF", "${src.nameWithoutExtension}_organized.pdf", "pdf")
+                    if (out != null) {
                         state.runToolJob("Save Organized Pages", openOutputOnSuccess = out) {
                             state.manipulator.organizePages(src, state.organizerPages, out)
                                 .map { "Saved organized PDF -> ${out.name}" }

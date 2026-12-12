@@ -1467,31 +1467,11 @@ private fun parsePageRanges(spec: String, maxPages: Int): List<Int> {
     return out.distinct()
 }
 
-private fun pickFile(title: String, vararg extensions: String): File? {
-    val dialog = FileDialog(null as Frame?, title, FileDialog.LOAD).apply {
-        setFilenameFilter { _, name -> extensions.any { ext -> name.endsWith(".$ext", ignoreCase = true) } }
-        isVisible = true
-    }
-    val dir = dialog.directory ?: return null
-    val file = dialog.file ?: return null
-    return File(dir, file)
-}
+private fun pickFile(title: String, vararg extensions: String): File? =
+    DesktopFileDialogs.pickFile(title, *extensions)
 
-private fun saveFile(title: String, defaultName: String): File? {
-    val dialog = FileDialog(null as Frame?, title, FileDialog.SAVE).apply {
-        file = defaultName
-        isVisible = true
-    }
-    val dir = dialog.directory ?: return null
-    val file = dialog.file ?: return null
-    return File(dir, file)
-}
+private fun saveFile(title: String, defaultName: String): File? =
+    DesktopFileDialogs.saveFile(title, defaultName, defaultName.substringAfterLast('.', "pdf"))
 
-private fun pickFolder(title: String): File? {
-    val chooser = JFileChooser().apply {
-        dialogTitle = title
-        fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
-        isAcceptAllFileFilterUsed = false
-    }
-    return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
-}
+private fun pickFolder(title: String): File? =
+    DesktopFileDialogs.pickFolder(title)

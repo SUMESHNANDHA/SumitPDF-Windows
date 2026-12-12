@@ -590,14 +590,8 @@ fun LeftDocumentRail(state: DesktopWorkspaceState) {
                                 items(state.activeAttachments) { att ->
                                     OutlinedButton(
                                         onClick = {
-                                            val dlg = java.awt.FileDialog(null as java.awt.Frame?, "Save Attachment", java.awt.FileDialog.SAVE).apply {
-                                                file = att.name
-                                                isVisible = true
-                                            }
-                                            val d = dlg.directory
-                                            val f = dlg.file
-                                            if (d != null && f != null) {
-                                                state.extractAttachment(att.name, File(d, f))
+                                            DesktopFileDialogs.saveFile("Save Attachment", att.name, att.name.substringAfterLast('.', ""))?.let {
+                                                state.extractAttachment(att.name, it)
                                             }
                                         },
                                         modifier = Modifier.fillMaxWidth()
@@ -775,6 +769,34 @@ fun CenterPdfCanvas(
                                                     val ny = (offset.y / size.height.toFloat()).coerceIn(0f, 1f)
                                                     state.addCanvasOverlayAt(nx, ny)
                                                 }
+                                            } else {
+                                                var resizing = false
+                                                detectDragGestures(
+                                                    onDragStart = { start ->
+                                                        val nx = (start.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                                        val ny = (start.y / size.height.toFloat()).coerceIn(0f, 1f)
+                                                        state.selectOverlayAt(nx, ny)
+                                                        val selId = state.selectedOverlayId
+                                                        val selSig = state.pendingAnnotations.filterIsInstance<com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem.SignatureStamp>().firstOrNull { it.id == selId }
+                                                        val selEdit = state.pendingTextEdits.firstOrNull { it.id == selId }
+                                                        resizing = (selSig != null && kotlin.math.abs(nx - (selSig.normalizedX + selSig.normalizedWidth)) < 0.03f &&
+                                                            kotlin.math.abs(ny - (selSig.normalizedY + selSig.normalizedHeight)) < 0.03f) ||
+                                                            (selEdit != null && kotlin.math.abs(nx - (selEdit.normalizedX + selEdit.normalizedWidth)) < 0.03f &&
+                                                                kotlin.math.abs(ny - (selEdit.normalizedY + selEdit.normalizedHeight)) < 0.03f)
+                                                    },
+                                                    onDrag = { change, dragAmount ->
+                                                        if (state.selectedOverlayId != null) {
+                                                            change.consume()
+                                                            val dx = dragAmount.x / size.width.toFloat()
+                                                            val dy = dragAmount.y / size.height.toFloat()
+                                                            if (resizing) {
+                                                                state.resizeSelectedOverlayBy(dx, dy)
+                                                            } else {
+                                                                state.moveSelectedOverlayBy(dx, dy)
+                                                            }
+                                                        }
+                                                    }
+                                                )
                                             }
                                         }
                                 ) {
@@ -906,17 +928,28 @@ fun CenterPdfCanvas(
                                         state.pendingAnnotations.filter { it.pageIndex == page }.forEach { a ->
                                             when (a) {
                                                 is com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem.TextStamp -> drawRect(
-                                                    color = Color(0xFFBE123C),
+                                                    color = if (a.id == state.selectedOverlayId) Color(0xFF0D9488) else Color(0xFFBE123C),
                                                     topLeft = Offset(a.normalizedX * size.width, a.normalizedY * size.height),
                                                     size = androidx.compose.ui.geometry.Size(96f, 28f),
-                                                    style = Stroke(width = 2f)
+                                                    style = Stroke(width = if (a.id == state.selectedOverlayId) 3f else 2f)
                                                 )
-                                                is com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem.SignatureStamp -> drawRect(
-                                                    color = Color(0xFF0D9488),
-                                                    topLeft = Offset(a.normalizedX * size.width, a.normalizedY * size.height),
-                                                    size = androidx.compose.ui.geometry.Size(a.normalizedWidth * size.width, a.normalizedHeight * size.height),
-                                                    style = Stroke(width = 2f)
-                                                )
+                                                is com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem.SignatureStamp -> {
+                                                    val tl = Offset(a.normalizedX * size.width, a.normalizedY * size.height)
+                                                    val sz = androidx.compose.ui.geometry.Size(a.normalizedWidth * size.width, a.normalizedHeight * size.height)
+                                                    drawRect(
+                                                        color = Color(0xFF0D9488),
+                                                        topLeft = tl,
+                                                        size = sz,
+                                                        style = Stroke(width = if (a.id == state.selectedOverlayId) 3f else 2f)
+                                                    )
+                                                    if (a.id == state.selectedOverlayId) {
+                                                        drawRect(
+                                                            color = Color(0xFF0D9488),
+                                                            topLeft = Offset(tl.x + sz.width - 6f, tl.y + sz.height - 6f),
+                                                            size = androidx.compose.ui.geometry.Size(12f, 12f)
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                         state.pendingRedactions[page].orEmpty().forEach { r ->
@@ -1322,14 +1355,8 @@ fun RightInspectorPanel(state: DesktopWorkspaceState) {
                             }
                             OutlinedButton(
                                 onClick = {
-                                    val dialog = java.awt.FileDialog(null as java.awt.Frame?, "Export Diagnostics Log", java.awt.FileDialog.SAVE).apply {
-                                        file = "sumitpdf_diagnostics.txt"
-                                        isVisible = true
-                                    }
-                                    val dir = dialog.directory
-                                    val f = dialog.file
-                                    if (dir != null && f != null) {
-                                        state.exportDiagnosticsLog(File(dir, f))
+                                    DesktopFileDialogs.saveFile("Export Diagnostics Log", "sumitpdf_diagnostics.txt", "txt")?.let {
+                                        state.exportDiagnosticsLog(it)
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth()

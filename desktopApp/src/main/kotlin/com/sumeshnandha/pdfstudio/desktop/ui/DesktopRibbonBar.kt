@@ -79,14 +79,19 @@ import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.VerticalSplit
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -209,9 +214,9 @@ fun DesktopRibbonBar(
             ) {
                 when (state.activeRibbonTab) {
                     RibbonTab.HOME -> {
-                        RibbonToolButton(Icons.Rounded.FolderOpen, "Open", palette.scanCreate, true, onClick = onOpenFileClick)
-                        RibbonToolButton(Icons.Rounded.SaveAs, "Save As", palette.scanCreate, hasDoc, onClick = onSaveAsClick)
-                        RibbonToolButton(Icons.Rounded.Print, "Print", palette.slateNeutral, hasDoc) { state.printActive() }
+                        RibbonToolButton(Icons.Rounded.FolderOpen, "Open", palette.scanCreate, true, tooltip = "Open PDF (Ctrl+O)", onClick = onOpenFileClick)
+                        RibbonToolButton(Icons.Rounded.SaveAs, "Save As", palette.scanCreate, hasDoc, tooltip = "Save PDF As (Ctrl+Shift+S)", onClick = onSaveAsClick)
+                        RibbonToolButton(Icons.Rounded.Print, "Print", palette.slateNeutral, hasDoc, tooltip = "Print PDF (Ctrl+P)") { state.printActive() }
                         RibbonDivider(borderColor)
                         RibbonToolButton(Icons.AutoMirrored.Rounded.RotateRight, "Rotate 90°", palette.combineArrange, hasDoc) { state.rotate90() }
                         RibbonToolButton(
@@ -258,18 +263,14 @@ fun DesktopRibbonBar(
                             if (state.splitViewFile != null) {
                                 state.openSplitViewFile(null)
                             } else {
-                                val dialog = java.awt.FileDialog(null as java.awt.Frame?, "Open Second PDF for Split View", java.awt.FileDialog.LOAD).apply {
-                                    setFilenameFilter { _, name -> name.endsWith(".pdf", ignoreCase = true) }
-                                    isVisible = true
+                                DesktopFileDialogs.pickFile("Open Second PDF for Split View", "pdf")?.let {
+                                    state.openSplitViewFile(it)
                                 }
-                                val d = dialog.directory
-                                val f = dialog.file
-                                if (d != null && f != null) state.openSplitViewFile(File(d, f))
                             }
                         }
                         RibbonToolButton(Icons.Rounded.BookmarkAdd, "Bookmark", palette.scanCreate, hasDoc) { state.addBookmarkForCurrentPage() }
                         RibbonDivider(borderColor)
-                        RibbonToolButton(Icons.Rounded.Search, "Find", palette.textViolet, hasDoc) {
+                        RibbonToolButton(Icons.Rounded.Search, "Find", palette.textViolet, hasDoc, tooltip = "Find Text in PDF (Ctrl+F)") {
                             state.inspectorSection = InspectorSection.SEARCH
                             state.showRightInspector = true
                         }
@@ -626,6 +627,7 @@ private fun RibbonDivider(borderColor: Color) {
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RibbonToolButton(
     icon: ImageVector,
@@ -633,6 +635,7 @@ private fun RibbonToolButton(
     pair: ToolFamilyPair,
     enabled: Boolean,
     active: Boolean = false,
+    tooltip: String = label,
     onClick: () -> Unit
 ) {
     val bg = when {
@@ -641,41 +644,47 @@ private fun RibbonToolButton(
     }
     val alpha = if (enabled) 1f else 0.38f
 
-    Surface(
-        color = bg,
-        shape = RoundedCornerShape(8.dp),
-        modifier = Modifier
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled, onClick = onClick)
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(tooltip) } },
+        state = rememberTooltipState()
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        Surface(
+            color = bg,
+            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(enabled = enabled, onClick = onClick)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(26.dp)
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(pair.container.copy(alpha = alpha)),
-                contentAlignment = Alignment.Center
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    tint = pair.accent.copy(alpha = alpha),
-                    modifier = Modifier.size(16.dp)
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(pair.container.copy(alpha = alpha)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = pair.accent.copy(alpha = alpha),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
