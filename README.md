@@ -17,6 +17,14 @@ Mainstream PDF editors often lock routine tasks—such as merging, compressing t
 
 ---
 
+## Screenshots
+
+| Warm Archival Stone (Light Mode) | Dark / AMOLED Mode — Split View & Page Grid |
+| :---: | :---: |
+| ![Main 3-Pane Workstation in Warm Archival Stone Light mode](docs/assets/workstation-light.png) | ![Dark / AMOLED Mode with 2-File Split View & Page Organizer](docs/assets/workstation-dark-split.png) |
+
+---
+
 ## Download & Install (Windows x64)
 
 Download directly from [**GitHub Releases (v1.1.0)**](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/latest):
@@ -81,16 +89,18 @@ Get-FileHash .\SumitPDF-Setup-1.1.0-x64.exe -Algorithm SHA256
 .\gradlew.bat :desktopApp:run
 
 # Build the self-contained Windows app-image & MSI
-.\gradlew.bat :desktopApp:createDistributable :desktopApp:packageMsi "-PappVersion=1.0.0"
+.\gradlew.bat :desktopApp:createDistributable :desktopApp:packageMsi "-PappVersion=1.1.0"
 
-# Package the Inno Setup installer (outputs dist\SumitPDF-Setup-1.0.0-x64.exe)
-iscc /DAppVersion=1.0.0 installer\setup.iss
+# Package the Inno Setup installer (outputs dist\SumitPDF-Setup-1.1.0-x64.exe)
+iscc /DAppVersion=1.1.0 installer\setup.iss
 ```
 
 ---
 
 ## Code Signing Policy
-Official Windows releases of SumitPDF are built exclusively from tagged source commits in this repository via **GitHub Actions** (`windows-latest`), never on developer workstations. Release binaries are submitted for free open-source Authenticode code signing via **SignPath Foundation**, with signing requests reviewed and approved by the project maintainer (**SUMESHNANDHA**).
+Official Windows releases of SumitPDF are built reproducibly from tagged source commits in this repository via **GitHub Actions** (`windows-latest`), never on developer workstations. We are applying for free open-source Authenticode code signing via **SignPath Foundation** (with signing requests reviewed and approved by `SUMESHNANDHA`).
+
+Until SignPath signing is enabled, official release binaries are unsigned: verify your download against `SHA256SUMS.txt` attached to the release, and if Windows SmartScreen appears, click **More info → Run anyway**.
 
 ---
 
