@@ -5,6 +5,7 @@ coroutines = "1.10.2"
 pdfbox = "2.0.32"
 tess4j = "5.13.0"
 zxing = "3.5.3"
+bcpkix = "1.79"
 junit = "4.13.2"
 
 [libraries]
@@ -13,6 +14,7 @@ kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-
 pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
 tess4j = { module = "net.sourceforge.tess4j:tess4j", version.ref = "tess4j" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+bcpkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bcpkix" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

@@ -454,42 +454,67 @@ fun LeftDocumentRail(state: DesktopWorkspaceState) {
                     }
 
                     LeftRailTab.OUTLINE -> {
-                        if (doc.outline.isEmpty()) {
-                            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    "No Table of Contents embedded in this PDF.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            var newTocTitle by remember { mutableStateOf("") }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                items(doc.outline) { item ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .clickable { state.goToPage(item.pageIndex) }
-                                            .padding(start = (8 + item.level * 12).dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = item.title,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = "${item.pageIndex + 1}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                OutlinedTextField(
+                                    value = newTocTitle,
+                                    onValueChange = { newTocTitle = it },
+                                    placeholder = { Text("Add TOC bookmark...") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(onClick = {
+                                    if (newTocTitle.isNotBlank()) {
+                                        state.addTocBookmark(newTocTitle.trim())
+                                        newTocTitle = ""
+                                    }
+                                }) {
+                                    Icon(Icons.Rounded.Add, contentDescription = "Add TOC Bookmark")
+                                }
+                            }
+                            HorizontalDivider(color = borderColor)
+                            if (doc.outline.isEmpty()) {
+                                Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        "No Table of Contents embedded in this PDF.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    items(doc.outline) { item ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .clickable { state.goToPage(item.pageIndex) }
+                                                .padding(start = (8 + item.level * 12).dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = item.title,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = "${item.pageIndex + 1}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -530,6 +555,54 @@ fun LeftDocumentRail(state: DesktopWorkspaceState) {
                                                 Icon(Icons.Rounded.Close, contentDescription = "Remove", modifier = Modifier.size(14.dp))
                                             }
                                         }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    LeftRailTab.LAYERS -> {
+                        if (state.activeLayers.isEmpty()) {
+                            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                                Text("No PDF Layers (OCG) in this document.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        } else {
+                            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(state.activeLayers) { layer ->
+                                    OutlinedButton(
+                                        onClick = { state.toggleLayerVisibility(layer.name, !layer.visible) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(if (layer.visible) "✓ ${layer.name}" else "Hidden: ${layer.name}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    LeftRailTab.ATTACHMENTS -> {
+                        if (state.activeAttachments.isEmpty()) {
+                            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                                Text("No embedded attachments in this PDF.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        } else {
+                            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(state.activeAttachments) { att ->
+                                    OutlinedButton(
+                                        onClick = {
+                                            val dlg = java.awt.FileDialog(null as java.awt.Frame?, "Save Attachment", java.awt.FileDialog.SAVE).apply {
+                                                file = att.name
+                                                isVisible = true
+                                            }
+                                            val d = dlg.directory
+                                            val f = dlg.file
+                                            if (d != null && f != null) {
+                                                state.extractAttachment(att.name, File(d, f))
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("${att.name} (${formatBytes(att.sizeBytes)})", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -816,6 +889,21 @@ fun CenterPdfCanvas(
                                                 color = Color.Black.copy(alpha = 0.85f),
                                                 topLeft = Offset(r.left * size.width, r.top * size.height),
                                                 size = androidx.compose.ui.geometry.Size(r.width * size.width, r.height * size.height)
+                                            )
+                                        }
+                                        state.pendingMeasurements.filter { it.pageIndex == page }.forEach { m ->
+                                            drawLine(
+                                                color = Color(0xFF4338CA),
+                                                start = Offset(m.startX * size.width, m.startY * size.height),
+                                                end = Offset(m.endX * size.width, m.endY * size.height),
+                                                strokeWidth = 3f
+                                            )
+                                        }
+                                        state.measureStartPoint?.let { st ->
+                                            drawCircle(
+                                                color = Color(0xFF4338CA),
+                                                radius = 5f,
+                                                center = Offset(st.x * size.width, st.y * size.height)
                                             )
                                         }
                                     }

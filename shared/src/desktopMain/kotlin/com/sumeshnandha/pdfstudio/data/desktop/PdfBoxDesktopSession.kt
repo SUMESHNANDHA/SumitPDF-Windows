@@ -1,6 +1,8 @@
 package com.sumeshnandha.pdfstudio.data.desktop
 
 import com.sumeshnandha.pdfstudio.domain.model.DocumentSource
+import com.sumeshnandha.pdfstudio.domain.model.PdfAttachmentItem
+import com.sumeshnandha.pdfstudio.domain.model.PdfLayerItem
 import com.sumeshnandha.pdfstudio.domain.model.PdfOutlineItem
 import com.sumeshnandha.pdfstudio.domain.model.PdfSearchMatch
 import com.sumeshnandha.pdfstudio.domain.model.PlatformBitmap
@@ -11,7 +13,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.apache.pdfbox.pdmodel.PDDocument
+import org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageFitDestination
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
 import org.apache.pdfbox.printing.PDFPageable
 import org.apache.pdfbox.rendering.ImageType
@@ -210,6 +215,79 @@ class PdfBoxDesktopSession(
             }
         }
     }
+
+    suspend fun listLayers(): Result<List<PdfLayerItem>> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                val doc = document ?: return@runCatching emptyList()
+                val ocProps = doc.documentCatalog?.ocProperties ?: return@runCatching emptyList()
+                ocProps.optionalContentGroups.map { group ->
+                    PdfLayerItem(name = group.name.orEmpty(), visible = ocProps.isGroupEnabled(group))
+                }
+            }
+        }
+    }
+
+    suspend fun setLayerVisibility(name: String, visible: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                val doc = document ?: error("No PDF document open")
+                val ocProps = doc.documentCatalog?.ocProperties ?: return@runCatching
+                val group = ocProps.optionalContentGroups.firstOrNull { it.name == name } ?: return@runCatching
+                ocProps.setGroupEnabled(group, visible)
+            }
+        }
+    }
+
+    suspend fun listAttachments(): Result<List<PdfAttachmentItem>> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                val doc = document ?: return@runCatching emptyList()
+                val efTree = doc.documentCatalog?.names?.embeddedFiles ?: return@runCatching emptyList()
+                val namesMap = efTree.names ?: return@runCatching emptyList()
+                namesMap.map { (name, spec) ->
+                    val size = spec.embeddedFile?.size?.toLong() ?: 0L
+                    PdfAttachmentItem(name = name, sizeBytes = size)
+                }
+            }
+        }
+    }
+
+    suspend fun extractAttachment(name: String, outputFile: File): Result<File> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                val doc = document ?: error("No PDF document open")
+                val efTree = doc.documentCatalog?.names?.embeddedFiles ?: error("No embedded files.")
+                val spec: PDComplexFileSpecification = efTree.names?.get(name) ?: error("Attachment not found: $name")
+                val ef = spec.embeddedFile ?: error("Empty attachment stream.")
+                outputFile.parentFile?.mkdirs()
+                ef.createInputStream().use { input ->
+                    outputFile.outputStream().use { output -> input.copyTo(output) }
+                }
+                outputFile
+            }
+        }
+    }
+
+    suspend fun addOutlineBookmark(title: String, pageIndex: Int, outputPath: String): Result<List<PdfOutlineItem>> =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                runCatching {
+                    val doc = document ?: error("No PDF document open")
+                    val outline = doc.documentCatalog.documentOutline ?: PDDocumentOutline().also {
+                        doc.documentCatalog.documentOutline = it
+                    }
+                    val dest = PDPageFitDestination().apply { page = doc.getPage(pageIndex) }
+                    val item = PDOutlineItem().apply {
+                        this.title = title
+                        destination = dest
+                    }
+                    outline.addLast(item)
+                    doc.save(File(outputPath))
+                    extractOutline(doc)
+                }
+            }
+        }
 
     override fun close() {
         closeInternal()

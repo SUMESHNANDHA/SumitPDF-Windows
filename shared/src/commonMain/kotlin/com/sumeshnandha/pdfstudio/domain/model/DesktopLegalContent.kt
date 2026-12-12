@@ -83,5 +83,8 @@ object DesktopLegalContent {
 
         • ZXing Core (com.google.zxing:core)
           Licensed under the Apache License, Version 2.0.
+
+        • Bouncy Castle PKIX/CMS (org.bouncycastle:bcpkix-jdk18on)
+          Licensed under the MIT License.
     """.trimIndent()
 }

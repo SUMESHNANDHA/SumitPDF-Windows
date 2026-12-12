@@ -235,6 +235,51 @@ data class SavedSignatureItem(
     val imagePath: String
 )
 
+data class PdfLayerItem(
+    val name: String,
+    val visible: Boolean
+)
+
+data class PdfAttachmentItem(
+    val name: String,
+    val sizeBytes: Long
+)
+
+data class PdfCommentSummaryItem(
+    val pageIndex: Int,
+    val type: String,
+    val author: String,
+    val contents: String
+)
+
+data class MeasurementSegment(
+    val id: String,
+    val pageIndex: Int,
+    val startX: Float,
+    val startY: Float,
+    val endX: Float,
+    val endY: Float,
+    val label: String
+)
+
+enum class MacroStepType(val label: String) {
+    SANITIZE("Full Sanitization"),
+    STRIP_METADATA("Strip Metadata"),
+    WATERMARK("Add Diagonal Watermark"),
+    BATES_NUMBER("Add Bates Numbering"),
+    COMPRESS_1MB("Compress (< 1 MB)"),
+    PDF_A("Convert to PDF/A"),
+    PROTECT_AES256("Lock with AES-256")
+}
+
+data class MacroChain(
+    val name: String,
+    val steps: List<MacroStepType>,
+    val watermarkText: String = "CONFIDENTIAL",
+    val batesPrefix: String = "DOC-",
+    val password: String = ""
+)
+
 data class BatchJobResult(
     val totalFiles: Int,
     val succeeded: Int,

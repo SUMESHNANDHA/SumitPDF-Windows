@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Comment
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.DarkMode
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.FormatStrikethrough
 import androidx.compose.material.icons.rounded.FormatUnderlined
 import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Highlight
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
@@ -55,6 +57,7 @@ import androidx.compose.material.icons.rounded.MergeType
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -63,10 +66,12 @@ import androidx.compose.material.icons.rounded.Rectangle
 import androidx.compose.material.icons.rounded.SaveAs
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.VerticalSplit
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Button
@@ -392,6 +397,17 @@ fun DesktopRibbonBar(
                             state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT)
                         }
                         RibbonDivider(borderColor)
+                        RibbonToolButton(
+                            Icons.Rounded.Straighten,
+                            "Measure",
+                            palette.combineArrange,
+                            hasDoc,
+                            active = state.overlayMode == CanvasOverlayMode.MEASURE_DISTANCE
+                        ) { state.overlayMode = CanvasOverlayMode.MEASURE_DISTANCE }
+                        RibbonToolButton(Icons.Rounded.Comment, "Comments", palette.scanCreate, hasDoc) {
+                            state.refreshComments()
+                            state.openToolInInspector(DesktopToolId.COMMENTS_MANAGER)
+                        }
                         RibbonToolButton(Icons.Rounded.DynamicForm, "Forms", palette.signCoral, hasDoc) {
                             state.inspectActiveForms()
                             state.openToolInInspector(DesktopToolId.FORMS_DESIGNER)
@@ -411,6 +427,10 @@ fun DesktopRibbonBar(
                     }
 
                     RibbonTab.ORGANIZE -> {
+                        RibbonToolButton(Icons.Rounded.GridView, "Page Grid", palette.combineArrange, hasDoc) {
+                            state.initOrganizerPages()
+                            state.openToolInInspector(DesktopToolId.PAGE_ORGANIZER)
+                        }
                         RibbonToolButton(Icons.Rounded.MergeType, "Combine PDFs", palette.combineArrange, true) {
                             state.openToolInInspector(DesktopToolId.MERGE)
                         }
@@ -472,11 +492,17 @@ fun DesktopRibbonBar(
                         RibbonToolButton(Icons.AutoMirrored.Rounded.CompareArrows, "Compare PDFs", palette.textViolet, hasDoc) {
                             state.openToolInInspector(DesktopToolId.COMPARE_PDFS)
                         }
+                        RibbonToolButton(Icons.Rounded.VerifiedUser, "X.509 Sign", palette.signCoral, hasDoc) {
+                            state.openToolInInspector(DesktopToolId.X509_SIGN)
+                        }
                         RibbonToolButton(Icons.Rounded.QrCode2, "QR Studio", palette.scanCreate, true) {
                             state.openToolInInspector(DesktopToolId.QR_STUDIO)
                         }
                         RibbonToolButton(Icons.Rounded.Build, "Batch Wizard", palette.shrinkProtect, true) {
                             state.openToolInInspector(DesktopToolId.BATCH_WIZARD)
+                        }
+                        RibbonToolButton(Icons.Rounded.PlayArrow, "Macros", palette.textViolet, hasDoc) {
+                            state.openToolInInspector(DesktopToolId.MACRO_CHAINS)
                         }
                     }
 

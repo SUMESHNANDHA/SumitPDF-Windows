@@ -30,6 +30,7 @@ kotlin {
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutines.swing)
             implementation(libs.pdfbox)
+            implementation(libs.bcpkix)
             implementation("net.sourceforge.tess4j:tess4j:5.13.0") {
                 exclude(group = "org.apache.pdfbox")
             }

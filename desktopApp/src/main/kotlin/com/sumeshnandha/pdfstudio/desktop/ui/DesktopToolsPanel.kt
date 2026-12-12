@@ -51,6 +51,8 @@ import com.sumeshnandha.pdfstudio.domain.model.CropScope
 import com.sumeshnandha.pdfstudio.domain.model.ExportFormat
 import com.sumeshnandha.pdfstudio.domain.model.HeaderFooterOptions
 import com.sumeshnandha.pdfstudio.domain.model.ImagePageSize
+import com.sumeshnandha.pdfstudio.domain.model.MacroChain
+import com.sumeshnandha.pdfstudio.domain.model.MacroStepType
 import com.sumeshnandha.pdfstudio.domain.model.PageNumberOptions
 import com.sumeshnandha.pdfstudio.domain.model.PaperLineSpacingMm
 import com.sumeshnandha.pdfstudio.domain.model.PaperTemplateType
@@ -280,6 +282,81 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Split by Bookmarks") }
+
+            var maxSplitKb by remember { mutableStateOf("500") }
+            OutlinedTextField(value = maxSplitKb, onValueChange = { maxSplitKb = it }, label = { Text("Max size per file (KB)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        pickFolder("Select Output Folder")?.let { dir ->
+                            val kb = (maxSplitKb.toLongOrNull() ?: 500L).coerceAtLeast(32L)
+                            state.runToolJob("Split by Max File Size") {
+                                state.waveCEngine.splitByMaxSizeBytes(src, dir, kb * 1024L).map { c -> "Split into $c files (<= $kb KB)" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Split by File Size") }
+        }
+
+        DesktopToolId.PAGE_ORGANIZER -> {
+            Text("Pages (${state.organizerPages.size}):", style = MaterialTheme.typography.labelMedium)
+            state.organizerPages.forEachIndexed { listIdx, (origIdx, rot) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = if (origIdx == -1) "Blank" else "P${origIdx + 1} (${rot}°)",
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedButton(onClick = {
+                        if (listIdx > 0) {
+                            val m = state.organizerPages.toMutableList()
+                            val tmp = m[listIdx]; m[listIdx] = m[listIdx - 1]; m[listIdx - 1] = tmp
+                            state.organizerPages = m
+                        }
+                    }) { Text("↑") }
+                    OutlinedButton(onClick = {
+                        val m = state.organizerPages.toMutableList()
+                        m[listIdx] = origIdx to ((rot + 90) % 360)
+                        state.organizerPages = m
+                    }) { Text("↻") }
+                    OutlinedButton(onClick = {
+                        val m = state.organizerPages.toMutableList()
+                        m.add(listIdx + 1, origIdx to rot)
+                        state.organizerPages = m
+                    }) { Text("+") }
+                    OutlinedButton(onClick = {
+                        if (state.organizerPages.size > 1) {
+                            val m = state.organizerPages.toMutableList()
+                            m.removeAt(listIdx)
+                            state.organizerPages = m
+                        }
+                    }) { Text("×") }
+                }
+            }
+            OutlinedButton(
+                onClick = { state.organizerPages = state.organizerPages + (-1 to 0) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("+ Insert Blank Page") }
+            Button(
+                onClick = {
+                    activeFile?.let { src ->
+                        saveFile("Save Organized PDF", "${src.nameWithoutExtension}_organized.pdf")?.let { out ->
+                            state.runToolJob("Save Organized Pages", openOutputOnSuccess = out) {
+                                state.manipulator.organizePages(src, state.organizerPages, out).map { "Saved organized PDF -> ${out.name}" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null && state.organizerPages.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Apply & Save Pages") }
         }
 
         DesktopToolId.CROP_TRIM -> {
@@ -344,6 +421,19 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Flatten Existing Forms & Markups") }
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        saveFile("Save Cream Background PDF", "${src.nameWithoutExtension}_cream.pdf")?.let { out ->
+                            state.runToolJob("Apply Warm Cream Background", openOutputOnSuccess = out) {
+                                state.waveCEngine.applyPageBackgroundColor(src, out, 0xFFFBF8F1).map { "Applied cream tint -> ${out.name}" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Apply Warm Cream Background") }
         }
 
         DesktopToolId.WATERMARK_NUMBERS -> {
@@ -718,6 +808,138 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
             ) { Text(if (state.overlayMode == CanvasOverlayMode.FORM_FIELD) "Click on Page to Place Field" else "+ Add Text Form Field") }
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        saveFile("Save Form with Checkbox", "${src.nameWithoutExtension}_chk.pdf")?.let { out ->
+                            val p = state.activeDoc?.currentPage ?: 0
+                            state.runToolJob("Add Checkbox Field", openOutputOnSuccess = out) {
+                                state.waveCEngine.addCheckboxFormField(src, out, p, "agree_${System.currentTimeMillis() % 1000}", PlatformRect(0.1f, 0.2f, 0.14f, 0.24f))
+                                    .map { "Added checkbox -> ${out.name}" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("+ Add Checkbox Field") }
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        saveFile("Save Form with Dropdown", "${src.nameWithoutExtension}_dd.pdf")?.let { out ->
+                            val p = state.activeDoc?.currentPage ?: 0
+                            state.runToolJob("Add Dropdown Field", openOutputOnSuccess = out) {
+                                state.waveCEngine.addDropdownFormField(src, out, p, "choice_${System.currentTimeMillis() % 1000}", listOf("Approved", "Pending", "Rejected"), PlatformRect(0.1f, 0.3f, 0.4f, 0.35f))
+                                    .map { "Added dropdown -> ${out.name}" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("+ Add Dropdown Field") }
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        saveFile("Export Form Data CSV", "${src.nameWithoutExtension}_form.csv")?.let { out ->
+                            state.runToolJob("Export Form CSV") {
+                                state.waveCEngine.exportFormDataCsv(src, out).map { n -> "Exported $n fields -> ${out.name}" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Export Form Data (.csv)") }
+        }
+
+        DesktopToolId.X509_SIGN -> {
+            var pfxFile by remember { mutableStateOf<File?>(null) }
+            var certPwd by remember { mutableStateOf("") }
+            var reason by remember { mutableStateOf("Approved and digitally signed") }
+            OutlinedButton(onClick = { pfxFile = pickFile("Select PKCS#12 Certificate", "pfx", "p12") }, modifier = Modifier.fillMaxWidth()) {
+                Text(pfxFile?.name ?: "Pick .pfx / .p12 Certificate...")
+            }
+            OutlinedTextField(value = certPwd, onValueChange = { certPwd = it }, label = { Text("Certificate Password") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("Signing Reason") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Button(
+                onClick = {
+                    val src = activeFile
+                    val cert = pfxFile
+                    if (src != null && cert != null) {
+                        saveFile("Save Digitally Signed PDF", "${src.nameWithoutExtension}_signed.pdf")?.let { out ->
+                            state.runToolJob("X.509 Digital Sign", openOutputOnSuccess = out) {
+                                state.waveCEngine.signPdfWithPkcs12(src, out, cert, certPwd, reason)
+                                    .map { "Digitally signed -> ${out.name}" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null && pfxFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Sign with X.509 Certificate") }
+        }
+
+        DesktopToolId.COMMENTS_MANAGER -> {
+            Text("Comments (${state.activeComments.size}):", style = MaterialTheme.typography.labelMedium)
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        saveFile("Export Comments CSV", "${src.nameWithoutExtension}_comments.csv")?.let { out ->
+                            state.runToolJob("Export Comments CSV") {
+                                state.waveCEngine.exportCommentsCsv(src, out).map { n -> "Exported $n comments -> ${out.name}" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Export Comments (.csv)") }
+            state.activeComments.forEach { c ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { state.goToPage(c.pageIndex) }
+                ) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        Text("Page ${c.pageIndex + 1} • ${c.type}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Text(c.contents, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+
+        DesktopToolId.MACRO_CHAINS -> {
+            var chainName by remember { mutableStateOf("Archival Clean & Shrink") }
+            var selectedSteps by remember { mutableStateOf(listOf(MacroStepType.SANITIZE, MacroStepType.WATERMARK, MacroStepType.COMPRESS_1MB)) }
+            var wmText by remember { mutableStateOf("CONFIDENTIAL") }
+            OutlinedTextField(value = chainName, onValueChange = { chainName = it }, label = { Text("Macro Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = wmText, onValueChange = { wmText = it }, label = { Text("Watermark (if enabled)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            MacroStepType.entries.forEach { step ->
+                val active = step in selectedSteps
+                OutlinedButton(
+                    onClick = {
+                        selectedSteps = if (active) selectedSteps - step else selectedSteps + step
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (active) "✓ ${step.label}" else step.label)
+                }
+            }
+            Button(
+                onClick = {
+                    activeFile?.let { src ->
+                        saveFile("Save Macro Output", "${src.nameWithoutExtension}_macro.pdf")?.let { out ->
+                            val chain = MacroChain(name = chainName, steps = selectedSteps, watermarkText = wmText)
+                            state.runToolJob("Run Macro '$chainName'", openOutputOnSuccess = out) {
+                                state.waveCEngine.runMacroChain(src, out, chain)
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null && selectedSteps.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Execute Macro Chain (${selectedSteps.size})") }
         }
 
         DesktopToolId.EXTRACT_CONVERT -> {
@@ -1002,6 +1224,32 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = inDir != null && outDir != null && "eng" in state.installedOcrPacks,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Batch Searchable OCR (eng)") }
+            OutlinedButton(
+                onClick = {
+                    val i = inDir
+                    val o = outDir
+                    if (i != null && o != null) {
+                        state.runToolJob("Batch Watermark") {
+                            Result.success(state.batchRunner.runBatchWatermark(i, o, WatermarkOptions("CONFIDENTIAL")).summary)
+                        }
+                    }
+                },
+                enabled = inDir != null && outDir != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Batch Watermark (CONFIDENTIAL)") }
+            OutlinedButton(
+                onClick = {
+                    val i = inDir
+                    val o = outDir
+                    if (i != null && o != null) {
+                        state.runToolJob("Batch Encrypt (AES-256)") {
+                            Result.success(state.batchRunner.runBatchProtect(i, o, "sumitpdf").summary)
+                        }
+                    }
+                },
+                enabled = inDir != null && outDir != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Batch Encrypt (pw: sumitpdf)") }
         }
     }
 }

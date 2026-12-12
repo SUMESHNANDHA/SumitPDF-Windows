@@ -17,6 +17,7 @@ import com.sumeshnandha.pdfstudio.data.desktop.DesktopSettingsState
 import com.sumeshnandha.pdfstudio.data.desktop.DesktopSignatureVault
 import com.sumeshnandha.pdfstudio.data.desktop.DesktopTtsPlayer
 import com.sumeshnandha.pdfstudio.data.desktop.DesktopUpdateChecker
+import com.sumeshnandha.pdfstudio.data.desktop.DesktopWaveCEngine
 import com.sumeshnandha.pdfstudio.data.desktop.PasswordRequiredException
 import com.sumeshnandha.pdfstudio.data.desktop.PdfBoxDesktopSession
 import com.sumeshnandha.pdfstudio.data.desktop.WindowsHelloGate
@@ -32,16 +33,23 @@ import com.sumeshnandha.pdfstudio.domain.model.CropScope
 import com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent
 import com.sumeshnandha.pdfstudio.domain.model.DocumentSource
 import com.sumeshnandha.pdfstudio.domain.model.ExportFormat
+import com.sumeshnandha.pdfstudio.domain.model.HeaderFooterOptions
 import com.sumeshnandha.pdfstudio.domain.model.ImagePageSize
+import com.sumeshnandha.pdfstudio.domain.model.MacroChain
+import com.sumeshnandha.pdfstudio.domain.model.MacroStepType
 import com.sumeshnandha.pdfstudio.domain.model.MarkupType
+import com.sumeshnandha.pdfstudio.domain.model.MeasurementSegment
 import com.sumeshnandha.pdfstudio.domain.model.NormalizedPoint
 import com.sumeshnandha.pdfstudio.domain.model.PageNumberOptions
 import com.sumeshnandha.pdfstudio.domain.model.PaperLineSpacingMm
 import com.sumeshnandha.pdfstudio.domain.model.PaperTemplateType
 import com.sumeshnandha.pdfstudio.domain.model.PaperTint
 import com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem
+import com.sumeshnandha.pdfstudio.domain.model.PdfAttachmentItem
+import com.sumeshnandha.pdfstudio.domain.model.PdfCommentSummaryItem
 import com.sumeshnandha.pdfstudio.domain.model.PdfDocumentItem
 import com.sumeshnandha.pdfstudio.domain.model.PdfInkStrokeItem
+import com.sumeshnandha.pdfstudio.domain.model.PdfLayerItem
 import com.sumeshnandha.pdfstudio.domain.model.PdfOutlineItem
 import com.sumeshnandha.pdfstudio.domain.model.PdfPermissionOptions
 import com.sumeshnandha.pdfstudio.domain.model.PdfSearchMatch
@@ -64,13 +72,16 @@ import java.io.File
 enum class DesktopToolId {
     MERGE,
     SPLIT_EXTRACT,
+    PAGE_ORGANIZER,
     CROP_TRIM,
     WATERMARK_NUMBERS,
     COMPRESS,
     LOCK_UNLOCK,
     METADATA_PDFA_REPAIR,
     SIGN_MARKUP_REDACT,
+    X509_SIGN,
     FORMS_DESIGNER,
+    COMMENTS_MANAGER,
     EXTRACT_CONVERT,
     CREATE_PDF,
     IMAGES_TO_PDF,
@@ -78,7 +89,8 @@ enum class DesktopToolId {
     COMPARE_PDFS,
     OCR_SEARCHABLE,
     QR_STUDIO,
-    BATCH_WIZARD
+    BATCH_WIZARD,
+    MACRO_CHAINS
 }
 
 enum class CanvasOverlayMode {
@@ -97,13 +109,16 @@ enum class CanvasOverlayMode {
     INK_PENCIL,
     STICKY_NOTE,
     REDACT_BOX,
+    MEASURE_DISTANCE,
     FORM_FIELD
 }
 
 enum class LeftRailTab(val label: String) {
     THUMBNAILS("Pages"),
-    OUTLINE("Contents"),
-    BOOKMARKS("Bookmarks")
+    OUTLINE("TOC"),
+    BOOKMARKS("Marks"),
+    LAYERS("Layers"),
+    ATTACHMENTS("Files")
 }
 
 enum class RibbonTab(val label: String) {
@@ -160,6 +175,16 @@ class DesktopWorkspaceState(
     val updateChecker = DesktopUpdateChecker()
     val signatureVault = DesktopSignatureVault(indexedCache)
     val ttsPlayer = DesktopTtsPlayer()
+    val waveCEngine = DesktopWaveCEngine(manipulator, compressionAndCompare)
+
+    var activeLayers by mutableStateOf<List<PdfLayerItem>>(emptyList())
+    var activeAttachments by mutableStateOf<List<PdfAttachmentItem>>(emptyList())
+    var activeComments by mutableStateOf<List<PdfCommentSummaryItem>>(emptyList())
+    var pendingMeasurements by mutableStateOf<List<MeasurementSegment>>(emptyList())
+    var measureStartPoint by mutableStateOf<NormalizedPoint?>(null)
+    var measureScalePerInch by mutableStateOf(1.0f)
+    var measureUnit by mutableStateOf("in")
+    var organizerPages by mutableStateOf<List<Pair<Int, Int>>>(emptyList())
 
     private var savedSettings by mutableStateOf(preferences.load())
     var windowsHelloLockEnabled by mutableStateOf(savedSettings.windowsHelloLockEnabled)
@@ -384,9 +409,6 @@ class DesktopWorkspaceState(
                 } else {
                     statusMessage = "Could not open ${file.name}: ${err.message}"
                 }
-            }
-            if (isReaderReflowMode) {
-                refreshReaderPageText()
             }
             isLoadingPage = false
         }
@@ -674,7 +696,59 @@ class DesktopWorkspaceState(
             if (isReaderReflowMode) {
                 refreshReaderPageText()
             }
+            refreshLayersAndAttachments()
             isLoadingPage = false
+        }
+    }
+
+    fun refreshLayersAndAttachments() {
+        val doc = activeDoc ?: return
+        val session = sessions[doc.uriString] ?: return
+        scope.launch {
+            session.listLayers().onSuccess { activeLayers = it }
+            session.listAttachments().onSuccess { activeAttachments = it }
+        }
+    }
+
+    fun toggleLayerVisibility(name: String, visible: Boolean) {
+        val doc = activeDoc ?: return
+        val session = sessions[doc.uriString] ?: return
+        scope.launch {
+            session.setLayerVisibility(name, visible).onSuccess {
+                refreshLayersAndAttachments()
+                renderActivePages()
+            }
+        }
+    }
+
+    fun extractAttachment(name: String, outFile: File) {
+        val doc = activeDoc ?: return
+        val session = sessions[doc.uriString] ?: return
+        runToolJob("Extract Attachment") {
+            session.extractAttachment(name, outFile).map { "Saved attachment -> ${it.name}" }
+        }
+    }
+
+    fun addTocBookmark(title: String) {
+        val doc = activeDoc ?: return
+        val session = sessions[doc.uriString] ?: return
+        scope.launch {
+            session.addOutlineBookmark(title, doc.currentPage, doc.uriString).onSuccess { updated ->
+                tabStates[doc.uriString] = doc.copy(outline = updated)
+                statusMessage = "Added TOC bookmark '$title' at Page ${doc.currentPage + 1}"
+            }
+        }
+    }
+
+    fun initOrganizerPages() {
+        val doc = activeDoc ?: return
+        organizerPages = (0 until doc.pageCount).map { it to 0 }
+    }
+
+    fun refreshComments() {
+        val doc = activeDoc ?: return
+        scope.launch {
+            waveCEngine.listComments(File(doc.uriString)).onSuccess { activeComments = it }
         }
     }
 
@@ -793,6 +867,30 @@ class DesktopWorkspaceState(
                 )
             }
             CanvasOverlayMode.INK_PENCIL -> Unit
+            CanvasOverlayMode.MEASURE_DISTANCE -> {
+                val start = measureStartPoint
+                if (start == null) {
+                    measureStartPoint = NormalizedPoint(normX, normY)
+                    statusMessage = "Measurement start set — click second point."
+                } else {
+                    val dxInches = (normX - start.x) * 8.5f
+                    val dyInches = (normY - start.y) * 11.0f
+                    val distInches = kotlin.math.sqrt(dxInches * dxInches + dyInches * dyInches)
+                    val scaled = distInches * measureScalePerInch
+                    val label = "${"%.2f".format(scaled)} $measureUnit"
+                    pendingMeasurements = pendingMeasurements + MeasurementSegment(
+                        id = id,
+                        pageIndex = page,
+                        startX = start.x,
+                        startY = start.y,
+                        endX = normX,
+                        endY = normY,
+                        label = label
+                    )
+                    measureStartPoint = null
+                    statusMessage = "Measured: $label"
+                }
+            }
             CanvasOverlayMode.SHAPE_ARROW -> {
                 pendingShapes = pendingShapes + PdfShapeAnnotation(
                     id = id,
