@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Compress
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DocumentScanner
@@ -37,16 +38,24 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MergeType
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -118,69 +127,61 @@ fun HomeToolsDashboard(
             }
         }
 
-        // All Tools Bento Grid
-        Text("All Tools", style = MaterialTheme.typography.titleLarge)
+        // All Tools Bento Grid + Synonym Search
+        var toolQuery by remember { mutableStateOf("") }
+        val allToolEntries = remember(palette) {
+            listOf(
+                Triple("Combine PDFs", "Merge multiple PDFs", "merge join combine") to (Icons.Rounded.MergeType to palette.combineArrange to { state.openToolInInspector(DesktopToolId.MERGE) }),
+                Triple("Split PDF", "Ranges or single pages", "split extract burst pages") to (Icons.AutoMirrored.Rounded.CallSplit to palette.combineArrange to { state.openToolInInspector(DesktopToolId.SPLIT_EXTRACT) }),
+                Triple("Shrink File Size", "Target KB / MB presets", "compress shrink reduce size") to (Icons.Rounded.Compress to palette.shrinkProtect to { state.openToolInInspector(DesktopToolId.COMPRESS) }),
+                Triple("Recognize Text (OCR)", "Make scanned PDFs searchable", "ocr tess4j scan searchable text") to (Icons.Rounded.DocumentScanner to palette.textViolet to { state.refreshInstalledOcrPacks(); state.openToolInInspector(DesktopToolId.OCR_SEARCHABLE) }),
+                Triple("Extract & Convert", "Word, Excel, CSV, EPUB, HTML", "export convert docx xlsx csv epub html xml") to (Icons.Rounded.TableChart to palette.textViolet to { state.openToolInInspector(DesktopToolId.EXTRACT_CONVERT) }),
+                Triple("Office / Clipboard → PDF", "Convert documents or clipboard", "office docx xlsx pptx html clipboard") to (Icons.Rounded.ContentPaste to palette.scanCreate to { state.openToolInInspector(DesktopToolId.OFFICE_TO_PDF) }),
+                Triple("Sign, Stamp & Redact", "Text, shapes, notes & black-out", "sign stamp markup highlight redact pencil") to (Icons.Rounded.Verified to palette.signCoral to { state.activeRibbonTab = RibbonTab.COMMENT_EDIT; state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT) }),
+                Triple("Fillable Forms", "Fill or create form fields", "acroform form checkbox dropdown xfdf") to (Icons.Rounded.DynamicForm to palette.signCoral to { state.inspectActiveForms(); state.openToolInInspector(DesktopToolId.FORMS_DESIGNER) }),
+                Triple("Crop, Resize & Lock Edits", "Trim margins, A4 or flatten", "crop trim flatten normalize a4") to (Icons.Rounded.Crop to palette.combineArrange to { state.openToolInInspector(DesktopToolId.CROP_TRIM) }),
+                Triple("Headers & Legal #", "Watermarks, page # & Bates", "watermark header footer bates page numbers") to (Icons.Rounded.FormatListNumbered to palette.combineArrange to { state.openToolInInspector(DesktopToolId.WATERMARK_NUMBERS) }),
+                Triple("Photos to PDF", "PNG / JPG images to PDF", "images photos jpg png") to (Icons.Rounded.PhotoLibrary to palette.scanCreate to { state.openToolInInspector(DesktopToolId.IMAGES_TO_PDF) }),
+                Triple("Create PDF", "Notes & paper templates", "create blank lined grid cornell markdown") to (Icons.Rounded.EditNote to palette.scanCreate to { state.openToolInInspector(DesktopToolId.CREATE_PDF) }),
+                Triple("PDF to Images", "Export pages as PNG / JPG", "images png jpg export") to (Icons.Rounded.Image to palette.textViolet to { state.openToolInInspector(DesktopToolId.PDF_TO_IMAGES) }),
+                Triple("Password Protect", "Strong 256-bit encryption", "lock unlock password aes-256 permissions") to (Icons.Rounded.Lock to palette.shrinkProtect to { state.openToolInInspector(DesktopToolId.LOCK_UNLOCK) }),
+                Triple("Digital Certificate Sign", "Sign with .pfx / .p12 file", "x509 pkcs12 pfx p12 certificate digital signature") to (Icons.Rounded.VerifiedUser to palette.signCoral to { state.openToolInInspector(DesktopToolId.X509_SIGN) }),
+                Triple("Clean, Archive & Repair", "Hidden data, PDF/A & fix", "sanitize metadata purge pdf/a repair") to (Icons.Rounded.CleaningServices to palette.shrinkProtect to { state.openToolInInspector(DesktopToolId.METADATA_PDFA_REPAIR) }),
+                Triple("Compare PDFs", "Visual & text diff", "compare diff changes") to (Icons.AutoMirrored.Rounded.CompareArrows to palette.textViolet to { state.openToolInInspector(DesktopToolId.COMPARE_PDFS) }),
+                Triple("QR Code Studio", "Offline QR code PNG", "qr barcode") to (Icons.Rounded.QrCode2 to palette.scanCreate to { state.openToolInInspector(DesktopToolId.QR_STUDIO) }),
+                Triple("Batch Folder Process", "Process whole folders at once", "batch folder bulk") to (Icons.Rounded.Build to palette.shrinkProtect to { state.openToolInInspector(DesktopToolId.BATCH_WIZARD) }),
+                Triple("Automated Workflows", "Run multi-step sequences", "macro chain workflow automate") to (Icons.Rounded.PlayArrow to palette.textViolet to { state.openToolInInspector(DesktopToolId.MACRO_CHAINS) })
+            )
+        }
+        val filteredTools = remember(toolQuery, allToolEntries) {
+            val q = toolQuery.trim().lowercase()
+            if (q.isEmpty()) allToolEntries else allToolEntries.filter { (meta, _) ->
+                meta.first.lowercase().contains(q) || meta.second.lowercase().contains(q) || meta.third.contains(q)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("All Tools", style = MaterialTheme.typography.titleLarge)
+            OutlinedTextField(
+                value = toolQuery,
+                onValueChange = { toolQuery = it },
+                placeholder = { Text("Search tools (e.g. shrink, ocr, bates, flatten)...") },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.width(360.dp)
+            )
+        }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            DashboardToolCard("Combine PDFs", "Merge multiple PDFs", Icons.Rounded.MergeType, palette.combineArrange) {
-                state.openToolInInspector(DesktopToolId.MERGE)
-            }
-            DashboardToolCard("Split & Extract", "Page ranges or burst", Icons.AutoMirrored.Rounded.CallSplit, palette.combineArrange) {
-                state.openToolInInspector(DesktopToolId.SPLIT_EXTRACT)
-            }
-            DashboardToolCard("Shrink File Size", "Target KB/MB presets", Icons.Rounded.Compress, palette.shrinkProtect) {
-                state.openToolInInspector(DesktopToolId.COMPRESS)
-            }
-            DashboardToolCard("Searchable OCR", "Tess4J multi-script", Icons.Rounded.DocumentScanner, palette.textViolet) {
-                state.refreshInstalledOcrPacks()
-                state.openToolInInspector(DesktopToolId.OCR_SEARCHABLE)
-            }
-            DashboardToolCard("Extract & Convert", "DOCX, XLSX, CSV, EPUB", Icons.Rounded.TableChart, palette.textViolet) {
-                state.openToolInInspector(DesktopToolId.EXTRACT_CONVERT)
-            }
-            DashboardToolCard("Sign, Stamp & Markup", "Text, Shapes, Redact", Icons.Rounded.Verified, palette.signCoral) {
-                state.activeRibbonTab = RibbonTab.COMMENT_EDIT
-                state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT)
-            }
-            DashboardToolCard("Forms & Designer", "Fill or add fields", Icons.Rounded.DynamicForm, palette.signCoral) {
-                state.inspectActiveForms()
-                state.openToolInInspector(DesktopToolId.FORMS_DESIGNER)
-            }
-            DashboardToolCard("Crop & Auto-Trim", "Margins & white trim", Icons.Rounded.Crop, palette.combineArrange) {
-                state.openToolInInspector(DesktopToolId.CROP_TRIM)
-            }
-            DashboardToolCard("Watermark & Bates", "Headers, Page #, Bates", Icons.Rounded.FormatListNumbered, palette.combineArrange) {
-                state.openToolInInspector(DesktopToolId.WATERMARK_NUMBERS)
-            }
-            DashboardToolCard("Photos to PDF", "PNG / JPG to PDF", Icons.Rounded.PhotoLibrary, palette.scanCreate) {
-                state.openToolInInspector(DesktopToolId.IMAGES_TO_PDF)
-            }
-            DashboardToolCard("Create PDF", "Markdown & templates", Icons.Rounded.EditNote, palette.scanCreate) {
-                state.openToolInInspector(DesktopToolId.CREATE_PDF)
-            }
-            DashboardToolCard("PDF to Images", "Export PNG / JPEG", Icons.Rounded.Image, palette.textViolet) {
-                state.openToolInInspector(DesktopToolId.PDF_TO_IMAGES)
-            }
-            DashboardToolCard("Lock / Unlock", "AES-256 encryption", Icons.Rounded.Lock, palette.shrinkProtect) {
-                state.openToolInInspector(DesktopToolId.LOCK_UNLOCK)
-            }
-            DashboardToolCard("Clean, PDF/A & Repair", "Metadata, archival, fix", Icons.Rounded.CleaningServices, palette.shrinkProtect) {
-                state.openToolInInspector(DesktopToolId.METADATA_PDFA_REPAIR)
-            }
-            DashboardToolCard("Compare PDFs", "Visual + text diff", Icons.AutoMirrored.Rounded.CompareArrows, palette.textViolet) {
-                state.openToolInInspector(DesktopToolId.COMPARE_PDFS)
-            }
-            DashboardToolCard("QR Code Studio", "Offline QR PNG", Icons.Rounded.QrCode2, palette.scanCreate) {
-                state.openToolInInspector(DesktopToolId.QR_STUDIO)
-            }
-            DashboardToolCard("Batch Wizard", "Process whole folders", Icons.Rounded.Build, palette.shrinkProtect) {
-                state.openToolInInspector(DesktopToolId.BATCH_WIZARD)
-            }
-            DashboardToolCard("Repair PDF", "Recover damaged pages", Icons.Rounded.AutoFixHigh, palette.shrinkProtect) {
-                state.openToolInInspector(DesktopToolId.METADATA_PDFA_REPAIR)
+            filteredTools.forEach { (meta, action) ->
+                DashboardToolCard(meta.first, meta.second, action.first.first, action.first.second, action.second)
             }
         }
 

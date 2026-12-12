@@ -1,5 +1,6 @@
 package com.sumeshnandha.pdfstudio.desktop
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +13,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -35,6 +39,7 @@ import com.sumeshnandha.pdfstudio.desktop.ui.DesktopRibbonBar
 import com.sumeshnandha.pdfstudio.desktop.ui.HomeToolsDashboard
 import com.sumeshnandha.pdfstudio.desktop.ui.LeftDocumentRail
 import com.sumeshnandha.pdfstudio.desktop.ui.RightInspectorPanel
+import com.sumeshnandha.pdfstudio.desktop.ui.SumitPdfSplashScreen
 import com.sumeshnandha.pdfstudio.desktop.ui.TabStripBar
 import com.sumeshnandha.pdfstudio.desktop.ui.VisualPageOrganizerView
 import com.sumeshnandha.pdfstudio.ui.theme.PdfStudioTheme
@@ -135,7 +140,16 @@ fun main(args: Array<String>) = application {
         }
 
         PdfStudioTheme(themeMode = workspaceState.themeMode) {
-            if (workspaceState.isLockedByHello) {
+            var showSplash by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(450L)
+                showSplash = false
+            }
+
+            Crossfade(targetState = showSplash) { splashing ->
+                if (splashing) {
+                    SumitPdfSplashScreen()
+                } else if (workspaceState.isLockedByHello) {
                 LaunchedEffect(Unit) {
                     workspaceState.unlockWithWindowsHello()
                 }
@@ -218,6 +232,7 @@ fun main(args: Array<String>) = application {
                         BottomStatusBar(state = workspaceState)
                     }
                 }
+            }
             }
         }
     }
