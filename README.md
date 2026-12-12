@@ -37,12 +37,12 @@ Whether you need to read a long report in dark mode, sign a contract, turn a sca
 
 ## What You Can Do
 
-- **Read & View Comfortably:** Open multiple PDFs in browser-style tabs, compare two files side-by-side, switch to **Two-Page View**, **Dark Page Mode**, or **Easy Reading View**, and even have documents **Read Aloud**.
+- **Read & View Comfortably:** Open multiple PDFs in browser-style tabs, compare two files side-by-side (**Split View**), switch to **Two-Page View**, **Dark Page**, **Easy Read**, or **Full Screen (`F11`)**, and even have documents **Read Aloud**.
 - **Edit, Mark Up & Measure:** Highlight text, add sticky notes, draw shapes and arrows, insert images, add watermarks or headers/footers, and measure distances or areas on drawings.
 - **Organize Pages:** Reorder pages by dragging thumbnails, rotate, crop margins, make mixed pages uniform A4 size, merge multiple PDFs/images, or split a PDF into separate files.
 - **Recognize Text (OCR) & Convert:** Turn scanned documents into searchable PDFs offline, export PDFs to **Word (`.docx`)**, **Excel (`.xlsx`)**, images, plain text, HTML, and **Long-Term Archive (PDF/A)**, or convert photos and Office files into PDFs.
-- **Sign, Fill Forms & Protect:** Create and fill interactive forms, place handwritten or image signatures, sign with a `.pfx`/`.p12` digital certificate, **Password Protect** files with 256-bit encryption, permanently **Redact** sensitive text, and **Remove All Hidden Data**.
-- **Shrink & Batch Process:** Compress oversized PDFs to email-friendly targets (`< 1 MB`, `< 2 MB`, etc.), apply **Legal Numbering (Bates)**, and run **Automated Workflows** across entire folders of PDFs.
+- **Sign, Fill Forms & Protect:** Create and fill interactive forms (**Fillable Forms**), place handwritten or image signatures, sign with a `.pfx`/`.p12` digital certificate, **Password Protect** files with 256-bit encryption, permanently **True Redact** sensitive text, and **Clean & Archive** (**Remove All Hidden Data**).
+- **Compress & Batch Process:** Use **Compress PDF** to shrink large files to email-friendly targets (`< 1 MB`, `< 2 MB`, or custom `MB`/`KB`), apply **Legal Numbering (Bates)**, and run **Automated Workflows** across entire folders of PDFs.
 
 ---
 

@@ -5,7 +5,7 @@
 | Version | Supported |
 | :--- | :--- |
 | `v1.2.x` | ✅ Yes |
-| `< v1.2.0` | ❌ Upgrade to `v1.2.x` |
+| `< v1.2.1` | ❌ Upgrade to `v1.2.x` |
 
 ## Security & Offline Posture
 SumitPDF for Windows processes all PDFs, images, forms, certificates, and OCR workloads **100% locally on your Windows PC**. No documents, passwords, or telemetry are ever transmitted to external servers.

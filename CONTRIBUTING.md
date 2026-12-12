@@ -14,7 +14,7 @@ git clone https://github.com/SUMESHNANDHA/SumitPDF-Windows.git
 cd SumitPDF-Windows
 
 # Run all unit tests
-.\gradlew.bat :shared:desktopTest
+.\gradlew.bat :shared:desktopTest :desktopApp:desktopTest
 
 # Launch the desktop application
 .\gradlew.bat :desktopApp:run
@@ -30,6 +30,6 @@ cd SumitPDF-Windows
 - Do **not** reference third-party competitor brand names in code, UI, or documentation.
 
 ## Pull Request Expectations
-1. Ensure `.\gradlew.bat :shared:desktopTest :desktopApp:compileKotlin` passes cleanly.
+1. Ensure `.\gradlew.bat :shared:desktopTest :desktopApp:desktopTest :desktopApp:compileKotlin` passes cleanly.
 2. Add unit tests under `shared/src/desktopTest` for new engine or conversion logic.
 3. Keep PRs focused and well-scoped with clear descriptions.

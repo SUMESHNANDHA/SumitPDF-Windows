@@ -1068,7 +1068,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
             var pfxFile by remember { mutableStateOf<File?>(null) }
             var certPwd by remember { mutableStateOf("") }
             var reason by remember { mutableStateOf("Approved and digitally signed") }
-            OutlinedButton(onClick = { pfxFile = pickFile("Select PKCS#12 Certificate", "pfx", "p12") }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { pfxFile = pickFile("Select Digital Certificate (.pfx / .p12)", "pfx", "p12") }, modifier = Modifier.fillMaxWidth()) {
                 Text(pfxFile?.name ?: "Pick .pfx / .p12 Certificate...")
             }
             OutlinedTextField(value = certPwd, onValueChange = { certPwd = it }, label = { Text("Certificate Password") }, singleLine = true, modifier = Modifier.fillMaxWidth())

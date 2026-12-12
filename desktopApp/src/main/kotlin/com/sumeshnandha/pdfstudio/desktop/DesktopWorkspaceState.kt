@@ -497,7 +497,7 @@ class DesktopWorkspaceState(
                     primaryPageBitmap = null
                     secondaryPageBitmap = null
                 } else {
-                    statusMessage = "Could not open ${file.name}: ${err.message}"
+                    statusMessage = "Could not open ${file.name}. ${friendlyError(err, "It may be corrupted or password-protected.")}"
                 }
             }
             isLoadingPage = false
@@ -890,7 +890,7 @@ class DesktopWorkspaceState(
                     openFile(openOutputOnSuccess)
                 }
             }.onFailure { err ->
-                statusMessage = "$label failed: ${err.message}"
+                statusMessage = "$label failed: ${friendlyError(err, "Please check the file and try again.")}"
             }
             isBusyTool = false
         }
@@ -1279,9 +1279,9 @@ class DesktopWorkspaceState(
             manipulator.inspectAcroFormFields(File(doc.uriString))
                 .onSuccess { fields ->
                     inspectedFormFields = fields
-                    if (fields.isEmpty()) statusMessage = "No AcroForm fields found; use Add Field to create one."
+                    if (fields.isEmpty()) statusMessage = "No fillable form fields found; use Add Field to create one."
                 }
-                .onFailure { statusMessage = "Form inspect failed: ${it.message}" }
+                .onFailure { statusMessage = "Could not inspect form fields: ${friendlyError(it, "Please try another PDF.")}" }
         }
     }
 
@@ -1289,5 +1289,14 @@ class DesktopWorkspaceState(
         ttsPlayer.stop()
         sessions.values.forEach { it.close() }
         sessions.clear()
+    }
+
+    private fun friendlyError(err: Throwable, fallback: String): String {
+        val msg = err.message?.trim().orEmpty()
+        return if (msg.isEmpty() || msg.contains("Exception", ignoreCase = true) || msg.equals("null", ignoreCase = true)) {
+            fallback
+        } else {
+            msg
+        }
     }
 }

@@ -2,7 +2,7 @@ package com.sumeshnandha.pdfstudio.domain.model
 
 object DesktopLegalContent {
     const val APP_NAME = "SumitPDF for Windows"
-    const val DEVELOPER = "Sumesh Nandha"
+    const val DEVELOPER = "Sumesh Nandha (Vision Crafters)"
     const val SUPPORT_EMAIL = "visioncrafters.global@gmail.com"
     const val COPYRIGHT_LINE = "Copyright © 2026 SUMESH NANDHA"
     const val GITHUB_URL = "https://github.com/SUMESHNANDHA/SumitPDF-Windows"
@@ -33,7 +33,7 @@ object DesktopLegalContent {
         SumitPDF contains no advertising SDKs, no crash-reporting trackers, and no user behavior analytics. No account or sign-in is required.
 
         3. LOCAL STORAGE & FILE ACCESS
-        The app accesses only the files and folders you explicitly open, drop onto the window, or select via Windows file dialogs. Recent file references, bookmarks, and preferences are stored locally in %LOCALAPPDATA%\SumitPDF (or .\data\ in Portable Mode).
+        The app accesses only the files and folders you explicitly open, drop onto the window, or select via Windows file dialogs. Recent file references, bookmarks, preferences, and temporary thumbnail caches (automatically capped at 250 MB) are stored locally in %LOCALAPPDATA%\SumitPDF (or .\data\ in Portable Mode).
 
         4. OPTIONAL NETWORK REQUESTS
         Network access occurs strictly when you explicitly trigger:
@@ -41,7 +41,7 @@ object DesktopLegalContent {
         • Optional "Check for Updates" querying GitHub Releases and opening the release page in your browser.
 
         5. ERROR REPORTS
-        If you click "Save Error Report", a local non-PII technical log (app version, OS, JVM memory, and technical status—never your document names or file contents) is saved for you to review before sharing with support.
+        If you click "Save Error Report", a local non-PII technical log (app version, OS, JVM memory, and technical status—never your document names, file contents, Windows username, or PC name) is saved for you to review before sharing with support.
 
         6. CONTACT
         Questions or feedback? Email $SUPPORT_EMAIL
