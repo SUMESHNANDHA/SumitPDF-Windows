@@ -9,10 +9,10 @@ object DesktopLegalContent {
     const val GITHUB_ISSUES_URL = "https://github.com/SUMESHNANDHA/SumitPDF-Windows/issues"
 
     val ABOUT_TEXT = """
-        $APP_NAME (v1.1.0)
+        $APP_NAME (v1.2.0)
         A fast, 100% offline PDF editor, OCR engine, and privacy toolkit for Windows. Zero ads, zero subscriptions, and zero cloud uploads.
 
-        Version: v1.1.0
+        Version: v1.2.0
         License: MIT Open Source License
         Developer: $DEVELOPER
         Support: $SUPPORT_EMAIL

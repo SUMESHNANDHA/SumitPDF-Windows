@@ -57,7 +57,7 @@ class DesktopEndToEndAuditTest {
         state.setTheme(AppThemeMode.LIGHT)
         assertEquals(AppThemeMode.LIGHT, state.themeMode)
 
-        assertTrue(DesktopLegalContent.ABOUT_TEXT.contains("v1.1.0"))
+        assertTrue(DesktopLegalContent.ABOUT_TEXT.contains("v1.2.0"))
         assertTrue(DesktopLegalContent.ABOUT_TEXT.contains("MIT"))
         state.disposeAll()
     }
