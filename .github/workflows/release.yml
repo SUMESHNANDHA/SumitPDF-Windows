@@ -63,6 +63,18 @@ jobs:
       #     output-artifact-path: 'desktopApp/build/compose/binaries/main/app/SumitPDF/SumitPDF.exe'
       #     wait-for-completion: true
 
+      - name: Package Portable ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path "dist" -Force | Out-Null
+          $portableStage = "build\portable-stage\SumitPDF-Portable-${{ env.APP_VERSION }}-x64"
+          if (Test-Path $portableStage) { Remove-Item $portableStage -Recurse -Force }
+          Copy-Item -Path "desktopApp\build\compose\binaries\main\app\SumitPDF" -Destination $portableStage -Recurse
+          "SumitPDF Portable Mode: settings and cache are stored in .\data\" | Out-File -FilePath "$portableStage\portable.txt" -Encoding ascii
+          $zipOut = "dist\SumitPDF-Portable-${{ env.APP_VERSION }}-x64.zip"
+          if (Test-Path $zipOut) { Remove-Item $zipOut -Force }
+          Compress-Archive -Path "$portableStage\*" -DestinationPath $zipOut -CompressionLevel Optimal
+
       - name: Package Windows installer with Inno Setup
         shell: pwsh
         run: |
@@ -91,9 +103,15 @@ jobs:
       - name: Generate SHA256SUMS.txt
         shell: pwsh
         run: |
-          $installer = Get-Item "dist\SumitPDF-Setup-${{ env.APP_VERSION }}-x64.exe"
-          $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $($installer.Name)" | Out-File -FilePath "dist\SHA256SUMS.txt" -Encoding ascii
+          $artifacts = @(
+            Get-Item "dist\SumitPDF-Setup-${{ env.APP_VERSION }}-x64.exe"
+            Get-Item "dist\SumitPDF-Portable-${{ env.APP_VERSION }}-x64.zip"
+          )
+          $lines = foreach ($item in $artifacts) {
+            $hash = (Get-FileHash $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($item.Name)"
+          }
+          $lines | Out-File -FilePath "dist\SHA256SUMS.txt" -Encoding ascii
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -102,4 +120,5 @@ jobs:
           generate_release_notes: true
           files: |
             dist/SumitPDF-Setup-${{ env.APP_VERSION }}-x64.exe
+            dist/SumitPDF-Portable-${{ env.APP_VERSION }}-x64.zip
             dist/SHA256SUMS.txt

@@ -24,11 +24,14 @@
 .\gradlew.bat :desktopApp:run
 
 # Build the self-contained Windows app-image (distributable)
-.\gradlew.bat :desktopApp:createDistributable -PappVersion=1.0.0
+.\gradlew.bat :desktopApp:createDistributable "-PappVersion=1.0.0"
 
 # Package the Windows installer (outputs dist/SumitPDF-Setup-1.0.0-x64.exe)
 iscc /DAppVersion=1.0.0 installer\setup.iss
 ```
+
+### Portable Mode
+GitHub Releases also ship `SumitPDF-Portable-<Version>-x64.zip`. When `portable.txt` sits next to `SumitPDF.exe` (included in the portable ZIP), SumitPDF stores all caches, OCR packs, and preferences in a local `.\data\` folder instead of `%LOCALAPPDATA%\SumitPDF`.
 
 ## Code Signing Policy
 Official Windows releases of SumitPDF are built exclusively from tagged source commits in this repository via **GitHub Actions** (`windows-latest`), never on developer workstations. Release binaries are submitted for free open-source Authenticode code signing via **SignPath Foundation**, with signing requests reviewed and approved by the project maintainer (**SUMESHNANDHA**).

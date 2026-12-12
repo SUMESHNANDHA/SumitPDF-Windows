@@ -51,7 +51,13 @@ class DesktopIndexedCache(
     }
 
     companion object {
-        fun defaultAppDataDir(): File {
+        fun defaultAppDataDir(workingDir: File = File(System.getProperty("user.dir", "."))): File {
+            val portableFlag = System.getProperty("sumitpdf.portable")?.toBoolean() == true
+            val portableMarker = File(workingDir, "portable.txt").exists() ||
+                File(workingDir, "app/portable.txt").exists()
+            if (portableFlag || portableMarker) {
+                return File(workingDir, "data").apply { mkdirs() }
+            }
             val localAppData = System.getenv("LOCALAPPDATA")
                 ?: File(System.getProperty("user.home"), "AppData/Local").absolutePath
             return File(localAppData, "SumitPDF").apply { mkdirs() }

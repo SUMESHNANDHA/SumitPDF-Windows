@@ -59,4 +59,13 @@ class Milestone3Test {
         val reordered = engine.reorderBidiVisual(rtl)
         assertEquals(rtl.length, reordered.length)
     }
+
+    @Test
+    fun portableMarkerSwitchesAppDataToLocalDataFolder() {
+        val portableDir = File(tempFolder.root, "portable_app").apply { mkdirs() }
+        File(portableDir, "portable.txt").writeText("portable")
+        val resolved = DesktopIndexedCache.defaultAppDataDir(workingDir = portableDir)
+        assertEquals(File(portableDir, "data").absolutePath, resolved.absolutePath)
+        assertTrue(resolved.exists())
+    }
 }
