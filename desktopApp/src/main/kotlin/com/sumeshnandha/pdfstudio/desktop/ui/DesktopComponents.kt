@@ -1,0 +1,1161 @@
+package com.sumeshnandha.pdfstudio.desktop.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.RotateRight
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.NavigateBefore
+import androidx.compose.material.icons.rounded.NavigateNext
+import androidx.compose.material.icons.rounded.Print
+import androidx.compose.material.icons.rounded.SaveAs
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.ViewSidebar
+import androidx.compose.material.icons.rounded.ZoomIn
+import androidx.compose.material.icons.rounded.ZoomOut
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sumeshnandha.pdfstudio.desktop.CanvasOverlayMode
+import com.sumeshnandha.pdfstudio.desktop.DesktopWorkspaceState
+import com.sumeshnandha.pdfstudio.desktop.InspectorSection
+import com.sumeshnandha.pdfstudio.desktop.LeftRailTab
+import com.sumeshnandha.pdfstudio.desktop.TabDocumentState
+import com.sumeshnandha.pdfstudio.domain.model.ShapeKind
+import com.sumeshnandha.pdfstudio.ui.theme.LocalBorderColor
+import com.sumeshnandha.pdfstudio.ui.theme.LocalToolPalette
+import com.sumeshnandha.pdfstudio.ui.theme.ToolFamilyPair
+import java.io.File
+import kotlin.math.roundToInt
+
+@Composable
+fun TopWorkstationBar(
+    state: DesktopWorkspaceState,
+    onOpenFileClick: () -> Unit,
+    onSaveAsClick: () -> Unit
+) {
+    val borderColor = LocalBorderColor.current
+    val doc = state.activeDoc
+
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth().height(52.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            IconButton(onClick = { state.showLeftRail = !state.showLeftRail }) {
+                Icon(Icons.Rounded.ViewSidebar, contentDescription = "Toggle Left Rail")
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(end = 12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "S",
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Column {
+                    Text(
+                        text = "SumitPDF",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            ToolbarActionButton(
+                icon = Icons.Rounded.FolderOpen,
+                label = "Open",
+                onClick = onOpenFileClick
+            )
+            ToolbarActionButton(
+                icon = Icons.Rounded.SaveAs,
+                label = "Save As",
+                enabled = doc != null && !doc.isPasswordProtected,
+                onClick = onSaveAsClick
+            )
+            ToolbarActionButton(
+                icon = Icons.Rounded.Print,
+                label = "Print",
+                enabled = doc != null && !doc.isPasswordProtected,
+                onClick = { state.printActive() }
+            )
+
+            VerticalDivider(
+                modifier = Modifier.height(24.dp).padding(horizontal = 6.dp),
+                color = borderColor
+            )
+
+            ToolbarActionButton(
+                icon = Icons.AutoMirrored.Rounded.RotateRight,
+                label = "Rotate",
+                enabled = doc != null && !doc.isPasswordProtected,
+                onClick = { state.rotate90() }
+            )
+            ToolbarActionButton(
+                icon = Icons.AutoMirrored.Rounded.MenuBook,
+                label = if (doc?.isBookSpread == true) "Spread On" else "Spread",
+                enabled = doc != null && !doc.isPasswordProtected,
+                highlighted = doc?.isBookSpread == true,
+                onClick = { state.toggleBookSpread() }
+            )
+            ToolbarActionButton(
+                icon = Icons.Rounded.DarkMode,
+                label = "Night",
+                enabled = doc != null && !doc.isPasswordProtected,
+                highlighted = doc?.isNightFilter == true,
+                onClick = { state.toggleNightFilter() }
+            )
+            ToolbarActionButton(
+                icon = Icons.Rounded.BookmarkAdd,
+                label = "Bookmark",
+                enabled = doc != null && !doc.isPasswordProtected,
+                onClick = { state.addBookmarkForCurrentPage() }
+            )
+
+            Spacer(Modifier.weight(1f))
+
+            state.statusMessage?.let { msg ->
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(end = 12.dp)
+                )
+            }
+
+            TextButton(onClick = { state.cycleTheme() }) {
+                Text(
+                    text = state.themeMode.label,
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+
+            IconButton(onClick = { state.showRightInspector = !state.showRightInspector }) {
+                Icon(Icons.Rounded.ViewSidebar, contentDescription = "Toggle Inspector")
+            }
+        }
+    }
+    HorizontalDivider(color = borderColor)
+}
+
+@Composable
+private fun ToolbarActionButton(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean = true,
+    highlighted: Boolean = false,
+    onClick: () -> Unit
+) {
+    val bg = if (highlighted) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+    val fg = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+        highlighted -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Surface(
+        color = bg,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(17.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = fg)
+        }
+    }
+}
+
+@Composable
+fun TabStripBar(state: DesktopWorkspaceState) {
+    val tabs by state.tabsManager.tabs.collectAsState()
+    val activeUri by state.tabsManager.activeUri.collectAsState()
+    val borderColor = LocalBorderColor.current
+
+    if (tabs.isEmpty()) return
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth().height(38.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            tabs.forEach { tab ->
+                val selected = tab.uriString == activeUri
+                Surface(
+                    color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+                    border = if (selected) BorderStroke(1.dp, borderColor) else null,
+                    modifier = Modifier
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                        .clickable { state.selectTab(tab.uriString) }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Description,
+                            contentDescription = null,
+                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = tab.title,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.width(140.dp)
+                        )
+                        IconButton(
+                            onClick = { state.closeTab(tab.uriString) },
+                            modifier = Modifier.size(18.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = "Close Tab",
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    HorizontalDivider(color = borderColor)
+}
+
+@Composable
+fun LeftDocumentRail(state: DesktopWorkspaceState) {
+    val borderColor = LocalBorderColor.current
+    val doc = state.activeDoc
+
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.width(240.dp).fillMaxHeight()
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                LeftRailTab.entries.forEach { tab ->
+                    val selected = state.leftRailTab == tab
+                    Surface(
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { state.leftRailTab = tab }
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = tab.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(color = borderColor)
+
+            if (doc == null || doc.isPasswordProtected) {
+                Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "Open a PDF to browse pages, contents, and bookmarks.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                when (state.leftRailTab) {
+                    LeftRailTab.THUMBNAILS -> {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(doc.pageCount) { pageIdx ->
+                                LaunchedEffect(doc.uriString, pageIdx, doc.rotationDegrees) {
+                                    state.requestThumbnail(doc.uriString, pageIdx)
+                                }
+                                val thumb = state.thumbnailCache["${doc.uriString}#$pageIdx"]
+                                val isCurrent = pageIdx == doc.currentPage
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .border(
+                                            width = if (isCurrent) 2.dp else 1.dp,
+                                            color = if (isCurrent) MaterialTheme.colorScheme.primary else borderColor,
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                        .clickable { state.goToPage(pageIdx) }
+                                        .padding(6.dp)
+                                ) {
+                                    if (thumb != null) {
+                                        Image(
+                                            bitmap = thumb,
+                                            contentDescription = "Page ${pageIdx + 1}",
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.fillMaxWidth().aspectRatio(0.75f)
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .aspectRatio(0.75f)
+                                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("${pageIdx + 1}", style = MaterialTheme.typography.labelMedium)
+                                        }
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "Page ${pageIdx + 1}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    LeftRailTab.OUTLINE -> {
+                        if (doc.outline.isEmpty()) {
+                            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    "No Table of Contents embedded in this PDF.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                items(doc.outline) { item ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .clickable { state.goToPage(item.pageIndex) }
+                                            .padding(start = (8 + item.level * 12).dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = item.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "${item.pageIndex + 1}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    LeftRailTab.BOOKMARKS -> {
+                        val bookmarks = state.bookmarksByUri[doc.uriString].orEmpty()
+                        if (bookmarks.isEmpty()) {
+                            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    "Click Bookmark in the top bar to save pages here.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(bookmarks, key = { it.id }) { bm ->
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.fillMaxWidth().clickable { state.goToPage(bm.pageIndex) }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(bm.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                            IconButton(
+                                                onClick = { state.removeBookmark(bm) },
+                                                modifier = Modifier.size(20.dp)
+                                            ) {
+                                                Icon(Icons.Rounded.Close, contentDescription = "Remove", modifier = Modifier.size(14.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    VerticalDivider(color = borderColor)
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun CenterPdfCanvas(
+    state: DesktopWorkspaceState,
+    onOpenFileClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val doc = state.activeDoc
+    val borderColor = LocalBorderColor.current
+    var panOffset by remember(doc?.uriString, doc?.currentPage) { mutableStateOf(Offset.Zero) }
+
+    val nightFilter = remember {
+        ColorFilter.colorMatrix(
+            ColorMatrix(
+                floatArrayOf(
+                    -1f, 0f, 0f, 0f, 255f,
+                    0f, -1f, 0f, 0f, 255f,
+                    0f, 0f, -1f, 0f, 255f,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .background(MaterialTheme.colorScheme.background)
+            .onPointerEvent(PointerEventType.Scroll) { event ->
+                val scrollDelta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                if (event.keyboardModifiers.isCtrlPressed && doc != null) {
+                    state.adjustZoom(if (scrollDelta < 0) 0.12f else -0.12f)
+                }
+            }
+    ) {
+        if (state.isLoadingPage) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        when {
+            doc == null -> {
+                EmptyWorkspaceDropZone(
+                    state = state,
+                    onOpenFileClick = onOpenFileClick,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+
+            doc.isPasswordProtected -> {
+                PasswordUnlockCard(
+                    doc = doc,
+                    onUnlock = { pwd -> state.openFile(File(doc.uriString), pwd) },
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+
+            else -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(doc.uriString, doc.zoomFactor) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                panOffset += dragAmount
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .offset { IntOffset(panOffset.x.roundToInt(), panOffset.y.roundToInt()) }
+                            .graphicsLayer(
+                                scaleX = doc.zoomFactor,
+                                scaleY = doc.zoomFactor
+                            )
+                            .padding(24.dp)
+                    ) {
+                        state.primaryPageBitmap?.let { bmp ->
+                            Surface(
+                                shadowElevation = 4.dp,
+                                border = BorderStroke(1.dp, borderColor),
+                                color = Color.White
+                            ) {
+                                val ratio = bmp.width.toFloat() / bmp.height.toFloat().coerceAtLeast(1f)
+                                Box(
+                                    modifier = Modifier
+                                        .height(680.dp)
+                                        .aspectRatio(ratio)
+                                        .pointerInput(state.overlayMode, doc.currentPage) {
+                                            if (state.overlayMode != CanvasOverlayMode.NONE) {
+                                                detectTapGestures { offset ->
+                                                    val nx = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                                    val ny = (offset.y / size.height.toFloat()).coerceIn(0f, 1f)
+                                                    state.addCanvasOverlayAt(nx, ny)
+                                                }
+                                            }
+                                        }
+                                ) {
+                                    Image(
+                                        bitmap = bmp,
+                                        contentDescription = "Page ${doc.currentPage + 1}",
+                                        colorFilter = if (doc.isNightFilter) nightFilter else null,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+
+                                    Canvas(modifier = Modifier.fillMaxSize()) {
+                                        val page = doc.currentPage
+                                        state.pendingMarkups.filter { it.pageIndex == page }.forEach { m ->
+                                            drawRect(
+                                                color = Color(0x55FFEB3B),
+                                                topLeft = Offset(m.normalizedX * size.width, m.normalizedY * size.height),
+                                                size = androidx.compose.ui.geometry.Size(m.normalizedWidth * size.width, m.normalizedHeight * size.height)
+                                            )
+                                        }
+                                        state.pendingTextEdits.filter { it.pageIndex == page }.forEach { t ->
+                                            drawRect(
+                                                color = Color.White.copy(alpha = 0.92f),
+                                                topLeft = Offset(t.normalizedX * size.width, t.normalizedY * size.height),
+                                                size = androidx.compose.ui.geometry.Size(t.normalizedWidth * size.width, t.normalizedHeight * size.height)
+                                            )
+                                            drawRect(
+                                                color = Color(0xFF0D9488),
+                                                topLeft = Offset(t.normalizedX * size.width, t.normalizedY * size.height),
+                                                size = androidx.compose.ui.geometry.Size(t.normalizedWidth * size.width, t.normalizedHeight * size.height),
+                                                style = Stroke(width = 1.5f)
+                                            )
+                                        }
+                                        state.pendingShapes.filter { it.pageIndex == page }.forEach { s ->
+                                            val sx = s.startX * size.width
+                                            val sy = s.startY * size.height
+                                            val ex = s.endX * size.width
+                                            val ey = s.endY * size.height
+                                            if (s.kind == ShapeKind.RECTANGLE) {
+                                                drawRect(
+                                                    color = Color(0xFFBE123C),
+                                                    topLeft = Offset(minOf(sx, ex), minOf(sy, ey)),
+                                                    size = androidx.compose.ui.geometry.Size(kotlin.math.abs(ex - sx), kotlin.math.abs(ey - sy)),
+                                                    style = Stroke(width = 2.5f)
+                                                )
+                                            } else {
+                                                drawLine(
+                                                    color = Color(0xFFBE123C),
+                                                    start = Offset(sx, sy),
+                                                    end = Offset(ex, ey),
+                                                    strokeWidth = 2.5f
+                                                )
+                                            }
+                                        }
+                                        state.pendingStickyNotes.filter { it.pageIndex == page }.forEach { n ->
+                                            drawRect(
+                                                color = Color(0xFFFCD34D),
+                                                topLeft = Offset(n.normalizedX * size.width, n.normalizedY * size.height),
+                                                size = androidx.compose.ui.geometry.Size(22f, 22f)
+                                            )
+                                        }
+                                        state.pendingAnnotations.filter { it.pageIndex == page }.forEach { a ->
+                                            if (a is com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem.TextStamp) {
+                                                drawRect(
+                                                    color = Color(0xFFBE123C),
+                                                    topLeft = Offset(a.normalizedX * size.width, a.normalizedY * size.height),
+                                                    size = androidx.compose.ui.geometry.Size(96f, 28f),
+                                                    style = Stroke(width = 2f)
+                                                )
+                                            }
+                                        }
+                                        state.pendingRedactions[page].orEmpty().forEach { r ->
+                                            drawRect(
+                                                color = Color.Black.copy(alpha = 0.85f),
+                                                topLeft = Offset(r.left * size.width, r.top * size.height),
+                                                size = androidx.compose.ui.geometry.Size(r.width * size.width, r.height * size.height)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (doc.isBookSpread && state.secondaryPageBitmap != null) {
+                            state.secondaryPageBitmap?.let { bmp ->
+                                Surface(
+                                    shadowElevation = 4.dp,
+                                    border = BorderStroke(1.dp, borderColor),
+                                    color = Color.White
+                                ) {
+                                    Image(
+                                        bitmap = bmp,
+                                        contentDescription = "Page ${doc.currentPage + 2}",
+                                        colorFilter = if (doc.isNightFilter) nightFilter else null,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.height(680.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Bottom Floating Navigation & Zoom Pill
+                Surface(
+                    shape = CircleShape,
+                    shadowElevation = 6.dp,
+                    border = BorderStroke(1.dp, borderColor),
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        IconButton(onClick = { state.previousPage() }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Rounded.NavigateBefore, contentDescription = "Previous Page")
+                        }
+                        Text(
+                            text = "Page ${doc.currentPage + 1} / ${doc.pageCount}",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        IconButton(onClick = { state.nextPage() }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Rounded.NavigateNext, contentDescription = "Next Page")
+                        }
+
+                        VerticalDivider(modifier = Modifier.height(18.dp), color = borderColor)
+
+                        IconButton(onClick = { state.adjustZoom(-0.15f) }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Rounded.ZoomOut, contentDescription = "Zoom Out", modifier = Modifier.size(16.dp))
+                        }
+                        Text(
+                            text = "${(doc.zoomFactor * 100).roundToInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.clickable {
+                                panOffset = Offset.Zero
+                                state.resetZoom()
+                            }
+                        )
+                        IconButton(onClick = { state.adjustZoom(0.15f) }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Rounded.ZoomIn, contentDescription = "Zoom In", modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyWorkspaceDropZone(
+    state: DesktopWorkspaceState,
+    onOpenFileClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val borderColor = LocalBorderColor.current
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier.width(460.dp).padding(24.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Rounded.Add,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Text("SumitPDF Offline Workstation", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Drop PDF files anywhere onto this window or click Open (Ctrl+O) to begin.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(onClick = onOpenFileClick) {
+                Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Open PDF")
+            }
+
+            if (state.recentFiles.isNotEmpty()) {
+                HorizontalDivider(color = borderColor, modifier = Modifier.padding(top = 6.dp))
+                Text(
+                    "Recent Documents",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.Start)
+                )
+                state.recentFiles.take(4).forEach { recent ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { state.openFile(File(recent.uriString)) }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Rounded.Description,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            recent.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            "${recent.pageCount}p",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PasswordUnlockCard(
+    doc: TabDocumentState,
+    onUnlock: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var password by remember { mutableStateOf("") }
+    val borderColor = LocalBorderColor.current
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier.width(360.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text("Password Protected PDF", style = MaterialTheme.typography.titleMedium)
+            }
+            Text(doc.title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text("Enter password") },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            doc.passwordError?.let {
+                Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+            }
+            Button(
+                onClick = { onUnlock(password) },
+                enabled = password.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Unlock PDF")
+            }
+        }
+    }
+}
+
+@Composable
+fun RightInspectorPanel(state: DesktopWorkspaceState) {
+    val borderColor = LocalBorderColor.current
+    val doc = state.activeDoc
+    val palette = LocalToolPalette.current
+
+    VerticalDivider(color = borderColor)
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.width(280.dp).fillMaxHeight()
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                InspectorSection.entries.forEach { section ->
+                    val selected = state.inspectorSection == section
+                    Surface(
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { state.inspectorSection = section }
+                    ) {
+                        Box(modifier = Modifier.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = section.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(color = borderColor)
+
+            when (state.inspectorSection) {
+                InspectorSection.INSPECT -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (doc == null) {
+                            Text(
+                                "No active document.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            Text("Document Properties", style = MaterialTheme.typography.titleMedium)
+                            PropertyRow("Name", doc.title)
+                            PropertyRow("Pages", "${doc.pageCount}")
+                            PropertyRow("Size", formatBytes(doc.fileSizeBytes))
+                            PropertyRow("Rotation", "${doc.rotationDegrees}°")
+                            PropertyRow("SHA-256", doc.documentHash.take(12).ifEmpty { "-" })
+
+                            HorizontalDivider(color = borderColor)
+
+                            OutlinedButton(
+                                onClick = { state.deleteCurrentPage() },
+                                enabled = doc.pageCount > 1 && !doc.isPasswordProtected,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Delete Page ${doc.currentPage + 1} (Del)")
+                            }
+                        }
+                    }
+                }
+
+                InspectorSection.SEARCH -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = state.searchQuery,
+                            onValueChange = { state.searchQuery = it },
+                            placeholder = { Text("Find text in PDF...") },
+                            trailingIcon = {
+                                IconButton(onClick = { state.runSearch(state.searchQuery) }) {
+                                    Icon(Icons.Rounded.Search, contentDescription = "Search")
+                                }
+                            },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = { state.runSearch(state.searchQuery) },
+                            enabled = doc != null && state.searchQuery.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (state.isSearching) "Searching..." else "Find Matches")
+                        }
+
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(state.searchMatches) { match ->
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth().clickable { state.goToPage(match.pageIndex) }
+                                ) {
+                                    Column(modifier = Modifier.padding(10.dp)) {
+                                        Text(
+                                            "Page ${match.pageIndex + 1}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Text(
+                                            match.snippet,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                InspectorSection.TOOLS -> {
+                    DesktopToolsPanel(state)
+                }
+
+                InspectorSection.SETTINGS -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Workspace Settings", style = MaterialTheme.typography.titleMedium)
+
+                        Text("Theme Mode", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        com.sumeshnandha.pdfstudio.domain.model.AppThemeMode.entries.forEach { mode ->
+                            OutlinedButton(
+                                onClick = { state.setTheme(mode) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (state.themeMode == mode) "✓ ${mode.label}" else mode.label)
+                            }
+                        }
+
+                        HorizontalDivider(color = borderColor)
+
+                        OutlinedButton(
+                            onClick = { state.toggleWindowsHelloLock() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (state.windowsHelloLockEnabled) "✓ Windows Hello Lock: On" else "Windows Hello Lock: Off")
+                        }
+
+                        OutlinedButton(
+                            onClick = { state.toggleAskBeforeDownload() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (state.askBeforeDownload) "✓ Confirm OCR Downloads: On" else "Confirm OCR Downloads: Off")
+                        }
+
+                        OutlinedButton(
+                            onClick = { state.clearTemporaryCache() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Clear Temporary Cache")
+                        }
+
+                        OutlinedButton(
+                            onClick = { state.checkForUpdates() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Check for Updates (GitHub)")
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                val exePath = ProcessHandle.current().info().command().orElse("")
+                                if (exePath.endsWith("SumitPDF.exe", ignoreCase = true)) {
+                                    state.runToolJob("Register .pdf Association") {
+                                        state.shellIntegration.registerPerUserPdfAssociation(exePath)
+                                            .map { "Registered SumitPDF for .pdf files" }
+                                    }
+                                } else {
+                                    state.statusMessage = "Run from installed SumitPDF.exe to register .pdf association."
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Associate .pdf with SumitPDF")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PropertyRow(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.width(160.dp)
+        )
+    }
+}
+
+@Composable
+private fun ToolFamilyCard(title: String, subtitle: String, pair: ToolFamilyPair) {
+    val borderColor = LocalBorderColor.current
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, borderColor),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(pair.container),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .clip(CircleShape)
+                        .background(pair.accent)
+                )
+            }
+            Column {
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes <= 0L) return "0 B"
+    val kb = bytes / 1024.0
+    if (kb < 1024.0) return "%.1f KB".format(kb)
+    return "%.2f MB".format(kb / 1024.0)
+}

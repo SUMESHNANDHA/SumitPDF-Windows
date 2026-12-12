@@ -1,0 +1,219 @@
+package com.sumeshnandha.pdfstudio.desktop
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.awt.ComposeWindow
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import com.sumeshnandha.pdfstudio.desktop.ui.CenterPdfCanvas
+import com.sumeshnandha.pdfstudio.desktop.ui.LeftDocumentRail
+import com.sumeshnandha.pdfstudio.desktop.ui.RightInspectorPanel
+import com.sumeshnandha.pdfstudio.desktop.ui.TabStripBar
+import com.sumeshnandha.pdfstudio.desktop.ui.TopWorkstationBar
+import com.sumeshnandha.pdfstudio.ui.theme.PdfStudioTheme
+import java.awt.FileDialog
+import java.awt.datatransfer.DataFlavor
+import java.awt.dnd.DnDConstants
+import java.awt.dnd.DropTarget
+import java.awt.dnd.DropTargetAdapter
+import java.awt.dnd.DropTargetDropEvent
+import java.io.File
+
+fun main(args: Array<String>) = application {
+    val workspaceState = remember { DesktopWorkspaceState() }
+    val windowState = rememberWindowState(size = DpSize(1360.dp, 860.dp))
+
+    DisposableEffect(Unit) {
+        args.map { File(it) }
+            .filter { it.exists() && it.extension.equals("pdf", ignoreCase = true) }
+            .forEach { workspaceState.openFile(it) }
+        onDispose { workspaceState.disposeAll() }
+    }
+
+    Window(
+        onCloseRequest = ::exitApplication,
+        state = windowState,
+        title = "SumitPDF — Offline Workspace",
+        onPreviewKeyEvent = { event ->
+            if (event.type != KeyEventType.KeyDown) return@Window false
+            when {
+                event.isCtrlPressed && event.key == Key.O -> {
+                    pickPdfFile()?.let { workspaceState.openFile(it) }
+                    true
+                }
+                event.isCtrlPressed && event.isShiftPressed && event.key == Key.S -> {
+                    savePdfFile(workspaceState.activeDoc?.title)?.let { workspaceState.saveActiveCopy(it) }
+                    true
+                }
+                event.isCtrlPressed && event.key == Key.S -> {
+                    workspaceState.activeDoc?.let { workspaceState.saveActiveCopy(File(it.uriString)) }
+                    true
+                }
+                event.isCtrlPressed && event.key == Key.F -> {
+                    workspaceState.showRightInspector = true
+                    workspaceState.inspectorSection = InspectorSection.SEARCH
+                    true
+                }
+                event.isCtrlPressed && event.key == Key.P -> {
+                    workspaceState.printActive()
+                    true
+                }
+                event.isCtrlPressed && event.key == Key.W -> {
+                    workspaceState.activeTabUri?.let { workspaceState.closeTab(it) }
+                    true
+                }
+                event.isCtrlPressed && event.key == Key.Tab -> {
+                    workspaceState.switchToNextTab(reverse = event.isShiftPressed)
+                    true
+                }
+                event.key == Key.Delete -> {
+                    workspaceState.deleteCurrentPage()
+                    true
+                }
+                event.key == Key.PageDown -> {
+                    workspaceState.nextPage()
+                    true
+                }
+                event.key == Key.PageUp -> {
+                    workspaceState.previousPage()
+                    true
+                }
+                else -> false
+            }
+        }
+    ) {
+        DisposableEffect(window) {
+            installFileDropTarget(window) { droppedFiles ->
+                droppedFiles
+                    .filter { it.isFile && it.extension.equals("pdf", ignoreCase = true) }
+                    .forEach { workspaceState.openFile(it) }
+            }
+            onDispose { }
+        }
+
+        PdfStudioTheme(themeMode = workspaceState.themeMode) {
+            if (workspaceState.isLockedByHello) {
+                LaunchedEffect(Unit) {
+                    workspaceState.unlockWithWindowsHello()
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.background,
+                    modifier = androidx.compose.ui.Modifier.fillMaxSize()
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = androidx.compose.ui.Modifier.padding(24.dp)
+                        ) {
+                            Text("SumitPDF Locked", style = MaterialTheme.typography.headlineSmall)
+                            Text(
+                                workspaceState.helloLockMessage ?: "Verify with Windows Hello to open your offline workspace.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(onClick = { workspaceState.unlockWithWindowsHello() }) {
+                                Text("Unlock with Windows Hello")
+                            }
+                        }
+                    }
+                }
+            } else {
+                Column(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
+                    TopWorkstationBar(
+                        state = workspaceState,
+                        onOpenFileClick = {
+                            pickPdfFile(window)?.let { workspaceState.openFile(it) }
+                        },
+                        onSaveAsClick = {
+                            savePdfFile(workspaceState.activeDoc?.title, window)?.let {
+                                workspaceState.saveActiveCopy(it)
+                            }
+                        }
+                    )
+                    TabStripBar(state = workspaceState)
+
+                    Row(modifier = androidx.compose.ui.Modifier.weight(1f)) {
+                        if (workspaceState.showLeftRail) {
+                            LeftDocumentRail(state = workspaceState)
+                        }
+                        CenterPdfCanvas(
+                            state = workspaceState,
+                            onOpenFileClick = {
+                                pickPdfFile(window)?.let { workspaceState.openFile(it) }
+                            },
+                            modifier = androidx.compose.ui.Modifier.weight(1f)
+                        )
+                        if (workspaceState.showRightInspector) {
+                            RightInspectorPanel(state = workspaceState)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun pickPdfFile(parent: ComposeWindow? = null): File? {
+    val dialog = FileDialog(parent, "Open PDF", FileDialog.LOAD).apply {
+        setFilenameFilter { _, name -> name.endsWith(".pdf", ignoreCase = true) }
+        isMultipleMode = false
+        isVisible = true
+    }
+    val dir = dialog.directory ?: return null
+    val file = dialog.file ?: return null
+    return File(dir, file)
+}
+
+private fun savePdfFile(suggestedName: String?, parent: ComposeWindow? = null): File? {
+    val dialog = FileDialog(parent, "Save PDF As", FileDialog.SAVE).apply {
+        file = suggestedName ?: "document.pdf"
+        isVisible = true
+    }
+    val dir = dialog.directory ?: return null
+    val file = dialog.file ?: return null
+    val out = File(dir, file)
+    return if (out.extension.equals("pdf", ignoreCase = true)) out else File(out.parentFile, "${out.name}.pdf")
+}
+
+private fun installFileDropTarget(window: ComposeWindow, onFilesDropped: (List<File>) -> Unit) {
+    DropTarget(window.contentPane, object : DropTargetAdapter() {
+        override fun drop(dtde: DropTargetDropEvent) {
+            try {
+                dtde.acceptDrop(DnDConstants.ACTION_COPY)
+                val transferable = dtde.transferable
+                if (transferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
+                    @Suppress("UNCHECKED_CAST")
+                    val files = transferable.getTransferData(DataFlavor.javaFileListFlavor) as? List<File>
+                    if (!files.isNullOrEmpty()) {
+                        onFilesDropped(files)
+                    }
+                }
+                dtde.dropComplete(true)
+            } catch (_: Exception) {
+                dtde.dropComplete(false)
+            }
+        }
+    })
+}

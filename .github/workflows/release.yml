@@ -1,0 +1,105 @@
+name: Release SumitPDF Windows
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 1.0.0)'
+        required: false
+        default: '1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $ver = "${{ github.ref_name }}".TrimStart('v')
+          } else {
+            $ver = "${{ inputs.version }}"
+          }
+          "APP_VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests
+        run: .\gradlew.bat :shared:desktopTest --console=plain
+
+      - name: Build x64 distributable app-image
+        run: .\gradlew.bat :desktopApp:createDistributable -PappVersion=${{ env.APP_VERSION }} --console=plain
+
+      # -----------------------------------------------------------------------
+      # SignPath Foundation (First-party executable signing before packaging)
+      # Enable once SignPath Foundation project is approved & SIGNPATH_API_TOKEN is set.
+      # -----------------------------------------------------------------------
+      # - name: Sign first-party binaries with SignPath
+      #   uses: signpath/github-action-submit-signing-request@v1
+      #   with:
+      #     api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+      #     organization-id: '<SIGNPATH_ORG_ID>'
+      #     project-slug: 'sumitpdf-windows'
+      #     signing-policy-slug: 'release-signing'
+      #     artifact-configuration-slug: 'first-party-binaries'
+      #     input-artifact-path: 'desktopApp/build/compose/binaries/main/app/SumitPDF/SumitPDF.exe'
+      #     output-artifact-path: 'desktopApp/build/compose/binaries/main/app/SumitPDF/SumitPDF.exe'
+      #     wait-for-completion: true
+
+      - name: Package Windows installer with Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $env:Path += ";C:\Program Files (x86)\Inno Setup 6"
+          }
+          iscc /DAppVersion=${{ env.APP_VERSION }} installer\setup.iss
+
+      # -----------------------------------------------------------------------
+      # SignPath Foundation (Installer executable signing after Inno Setup)
+      # -----------------------------------------------------------------------
+      # - name: Sign installer with SignPath
+      #   uses: signpath/github-action-submit-signing-request@v1
+      #   with:
+      #     api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+      #     organization-id: '<SIGNPATH_ORG_ID>'
+      #     project-slug: 'sumitpdf-windows'
+      #     signing-policy-slug: 'release-signing'
+      #     artifact-configuration-slug: 'installer'
+      #     input-artifact-path: 'dist/SumitPDF-Setup-${{ env.APP_VERSION }}-x64.exe'
+      #     output-artifact-path: 'dist/SumitPDF-Setup-${{ env.APP_VERSION }}-x64.exe'
+      #     wait-for-completion: true
+
+      - name: Generate SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $installer = Get-Item "dist\SumitPDF-Setup-${{ env.APP_VERSION }}-x64.exe"
+          $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($installer.Name)" | Out-File -FilePath "dist\SHA256SUMS.txt" -Encoding ascii
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/SumitPDF-Setup-${{ env.APP_VERSION }}-x64.exe
+            dist/SHA256SUMS.txt

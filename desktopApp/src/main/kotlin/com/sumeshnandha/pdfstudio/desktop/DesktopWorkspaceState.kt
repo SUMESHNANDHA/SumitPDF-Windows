@@ -1,0 +1,699 @@
+package com.sumeshnandha.pdfstudio.desktop
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import com.sumeshnandha.pdfstudio.data.desktop.DesktopBatchRunner
+import com.sumeshnandha.pdfstudio.data.desktop.DesktopCompressionAndCompare
+import com.sumeshnandha.pdfstudio.data.desktop.DesktopIndexedCache
+import com.sumeshnandha.pdfstudio.data.desktop.DesktopOcrEngine
+import com.sumeshnandha.pdfstudio.data.desktop.DesktopOcrLanguageManager
+import com.sumeshnandha.pdfstudio.data.desktop.DesktopPdfExporter
+import com.sumeshnandha.pdfstudio.data.desktop.DesktopPdfManipulator
+import com.sumeshnandha.pdfstudio.data.desktop.DesktopPreferences
+import com.sumeshnandha.pdfstudio.data.desktop.DesktopSettingsState
+import com.sumeshnandha.pdfstudio.data.desktop.DesktopUpdateChecker
+import com.sumeshnandha.pdfstudio.data.desktop.PasswordRequiredException
+import com.sumeshnandha.pdfstudio.data.desktop.PdfBoxDesktopSession
+import com.sumeshnandha.pdfstudio.data.desktop.WindowsHelloGate
+import com.sumeshnandha.pdfstudio.data.desktop.WindowsHelloResult
+import com.sumeshnandha.pdfstudio.data.desktop.WindowsShellIntegration
+import com.sumeshnandha.pdfstudio.domain.model.AcroFormFieldItem
+import com.sumeshnandha.pdfstudio.domain.model.AppThemeMode
+import com.sumeshnandha.pdfstudio.domain.model.BatesNumberOptions
+import com.sumeshnandha.pdfstudio.domain.model.BookmarkItem
+import com.sumeshnandha.pdfstudio.domain.model.CompareResult
+import com.sumeshnandha.pdfstudio.domain.model.CompressionReport
+import com.sumeshnandha.pdfstudio.domain.model.CropScope
+import com.sumeshnandha.pdfstudio.domain.model.DocumentSource
+import com.sumeshnandha.pdfstudio.domain.model.ExportFormat
+import com.sumeshnandha.pdfstudio.domain.model.ImagePageSize
+import com.sumeshnandha.pdfstudio.domain.model.MarkupType
+import com.sumeshnandha.pdfstudio.domain.model.PageNumberOptions
+import com.sumeshnandha.pdfstudio.domain.model.PaperLineSpacingMm
+import com.sumeshnandha.pdfstudio.domain.model.PaperTemplateType
+import com.sumeshnandha.pdfstudio.domain.model.PaperTint
+import com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem
+import com.sumeshnandha.pdfstudio.domain.model.PdfDocumentItem
+import com.sumeshnandha.pdfstudio.domain.model.PdfOutlineItem
+import com.sumeshnandha.pdfstudio.domain.model.PdfSearchMatch
+import com.sumeshnandha.pdfstudio.domain.model.PdfShapeAnnotation
+import com.sumeshnandha.pdfstudio.domain.model.PdfStickyNote
+import com.sumeshnandha.pdfstudio.domain.model.PdfTextEditItem
+import com.sumeshnandha.pdfstudio.domain.model.PdfTextMarkupItem
+import com.sumeshnandha.pdfstudio.domain.model.PlatformRect
+import com.sumeshnandha.pdfstudio.domain.model.ShapeKind
+import com.sumeshnandha.pdfstudio.domain.model.WatermarkOptions
+import com.sumeshnandha.pdfstudio.ui.viewer.OpenTabsManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+enum class DesktopToolId {
+    MERGE,
+    SPLIT_EXTRACT,
+    CROP_TRIM,
+    WATERMARK_NUMBERS,
+    COMPRESS,
+    LOCK_UNLOCK,
+    METADATA_PDFA_REPAIR,
+    SIGN_MARKUP_REDACT,
+    FORMS_DESIGNER,
+    EXTRACT_CONVERT,
+    CREATE_PDF,
+    IMAGES_TO_PDF,
+    PDF_TO_IMAGES,
+    COMPARE_PDFS,
+    OCR_SEARCHABLE,
+    QR_STUDIO,
+    BATCH_WIZARD
+}
+
+enum class CanvasOverlayMode {
+    NONE,
+    TEXT_NOTE,
+    HIGHLIGHT,
+    STAMP,
+    SHAPE_RECT,
+    SHAPE_ARROW,
+    STICKY_NOTE,
+    REDACT_BOX,
+    FORM_FIELD
+}
+
+enum class LeftRailTab(val label: String) {
+    THUMBNAILS("Pages"),
+    OUTLINE("Contents"),
+    BOOKMARKS("Bookmarks")
+}
+
+enum class InspectorSection(val label: String) {
+    INSPECT("Inspect"),
+    SEARCH("Find"),
+    TOOLS("Tools"),
+    SETTINGS("Settings")
+}
+
+data class TabDocumentState(
+    val uriString: String,
+    val title: String,
+    val documentHash: String = "",
+    val pageCount: Int = 0,
+    val fileSizeBytes: Long = 0L,
+    val currentPage: Int = 0,
+    val zoomFactor: Float = 1.0f,
+    val rotationDegrees: Int = 0,
+    val isBookSpread: Boolean = false,
+    val isNightFilter: Boolean = false,
+    val outline: List<PdfOutlineItem> = emptyList(),
+    val isPasswordProtected: Boolean = false,
+    val passwordError: String? = null
+)
+
+class DesktopWorkspaceState(
+    private val indexedCache: DesktopIndexedCache = DesktopIndexedCache(),
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+) {
+    val manipulator = DesktopPdfManipulator()
+    val compressionAndCompare = DesktopCompressionAndCompare()
+    val exporter = DesktopPdfExporter()
+    val batchRunner = DesktopBatchRunner(manipulator, compressionAndCompare, exporter)
+    val ocrLanguageManager = DesktopOcrLanguageManager(indexedCache)
+    val ocrEngine = DesktopOcrEngine(ocrLanguageManager)
+    val preferences = DesktopPreferences()
+    val helloGate = WindowsHelloGate()
+    val shellIntegration = WindowsShellIntegration()
+    val updateChecker = DesktopUpdateChecker()
+
+    private var savedSettings by mutableStateOf(preferences.load())
+    var windowsHelloLockEnabled by mutableStateOf(savedSettings.windowsHelloLockEnabled)
+    var askBeforeDownload by mutableStateOf(savedSettings.askBeforeDownload)
+    var isLockedByHello by mutableStateOf(savedSettings.windowsHelloLockEnabled)
+    var helloLockMessage by mutableStateOf<String?>(null)
+    var installedOcrPacks by mutableStateOf(ocrLanguageManager.installedPackCodes())
+
+    val tabsManager = OpenTabsManager()
+    private val sessions = mutableMapOf<String, PdfBoxDesktopSession>()
+    private val tabStates = mutableStateMapOf<String, TabDocumentState>()
+
+    var themeMode by mutableStateOf(savedSettings.themeMode)
+    var showLeftRail by mutableStateOf(true)
+    var showRightInspector by mutableStateOf(true)
+    var leftRailTab by mutableStateOf(LeftRailTab.THUMBNAILS)
+    var inspectorSection by mutableStateOf(InspectorSection.INSPECT)
+    var activeTool by mutableStateOf<DesktopToolId?>(null)
+    var overlayMode by mutableStateOf(CanvasOverlayMode.NONE)
+    var overlayLabelText by mutableStateOf("APPROVED")
+    var isBusyTool by mutableStateOf(false)
+    var lastCompressionReport by mutableStateOf<CompressionReport?>(null)
+    var lastCompareResult by mutableStateOf<CompareResult?>(null)
+    var inspectedFormFields by mutableStateOf<List<AcroFormFieldItem>>(emptyList())
+
+    var pendingTextEdits by mutableStateOf<List<PdfTextEditItem>>(emptyList())
+    var pendingMarkups by mutableStateOf<List<PdfTextMarkupItem>>(emptyList())
+    var pendingShapes by mutableStateOf<List<PdfShapeAnnotation>>(emptyList())
+    var pendingStickyNotes by mutableStateOf<List<PdfStickyNote>>(emptyList())
+    var pendingAnnotations by mutableStateOf<List<PdfAnnotationItem>>(emptyList())
+    var pendingRedactions by mutableStateOf<Map<Int, List<PlatformRect>>>(emptyMap())
+
+    var primaryPageBitmap by mutableStateOf<ImageBitmap?>(null)
+    var secondaryPageBitmap by mutableStateOf<ImageBitmap?>(null)
+    val thumbnailCache = mutableStateMapOf<String, ImageBitmap>()
+    val bookmarksByUri = mutableStateMapOf<String, List<BookmarkItem>>()
+    var recentFiles by mutableStateOf<List<PdfDocumentItem>>(emptyList())
+
+    var searchQuery by mutableStateOf("")
+    var searchMatches by mutableStateOf<List<PdfSearchMatch>>(emptyList())
+    var isSearching by mutableStateOf(false)
+    var statusMessage by mutableStateOf<String?>(null)
+    var isLoadingPage by mutableStateOf(false)
+
+    val activeTabUri: String?
+        get() = tabsManager.activeUri.value
+
+    val activeDoc: TabDocumentState?
+        get() = activeTabUri?.let { tabStates[it] }
+
+    fun cycleTheme() {
+        themeMode = when (themeMode) {
+            AppThemeMode.LIGHT -> AppThemeMode.DARK
+            AppThemeMode.DARK -> AppThemeMode.AMOLED_BLACK
+            AppThemeMode.AMOLED_BLACK -> AppThemeMode.LIGHT
+            AppThemeMode.SYSTEM -> AppThemeMode.DARK
+        }
+        persistSettings()
+    }
+
+    fun setTheme(mode: AppThemeMode) {
+        themeMode = mode
+        persistSettings()
+    }
+
+    fun toggleWindowsHelloLock() {
+        windowsHelloLockEnabled = !windowsHelloLockEnabled
+        persistSettings()
+    }
+
+    fun toggleAskBeforeDownload() {
+        askBeforeDownload = !askBeforeDownload
+        persistSettings()
+    }
+
+    fun unlockWithWindowsHello() {
+        scope.launch {
+            helloLockMessage = "Waiting for Windows Hello..."
+            when (helloGate.requestVerification("Unlock SumitPDF Offline Workspace")) {
+                WindowsHelloResult.VERIFIED -> {
+                    isLockedByHello = false
+                    helloLockMessage = null
+                }
+                WindowsHelloResult.NOT_CONFIGURED -> {
+                    isLockedByHello = false
+                    helloLockMessage = null
+                    statusMessage = "Windows Hello not configured on this PC."
+                }
+                WindowsHelloResult.CANCELED -> {
+                    helloLockMessage = "Verification canceled. Click Unlock to try again."
+                }
+                WindowsHelloResult.ERROR -> {
+                    helloLockMessage = "Could not verify Windows Hello. Try again."
+                }
+            }
+        }
+    }
+
+    fun clearTemporaryCache() {
+        val deleted = indexedCache.thumbnailsDir.listFiles()?.count { it.delete() } ?: 0
+        thumbnailCache.clear()
+        statusMessage = "Cleared $deleted temporary thumbnail files."
+    }
+
+    fun refreshInstalledOcrPacks() {
+        installedOcrPacks = ocrLanguageManager.installedPackCodes()
+    }
+
+    fun checkForUpdates() {
+        runToolJob("Checking for updates") {
+            updateChecker.checkForUpdates().map { res ->
+                if (res.updateAvailable) {
+                    updateChecker.openReleasePageInBrowser(res.releaseUrl)
+                    "Update available (${res.latestTag}) — opened GitHub Releases."
+                } else {
+                    "You are up to date (v${res.currentVersion})."
+                }
+            }
+        }
+    }
+
+    private fun persistSettings() {
+        val next = DesktopSettingsState(
+            themeMode = themeMode,
+            windowsHelloLockEnabled = windowsHelloLockEnabled,
+            askBeforeDownload = askBeforeDownload
+        )
+        savedSettings = next
+        preferences.save(next)
+    }
+
+    fun openFile(file: File, password: String? = null) {
+        if (!file.exists() || !file.isFile) {
+            statusMessage = "File not found: ${file.name}"
+            return
+        }
+        val path = file.absolutePath
+        val source = DocumentSource(uriOrPath = path, displayName = file.name)
+        tabsManager.openTab(source, file.name)
+
+        scope.launch {
+            isLoadingPage = true
+            statusMessage = null
+            val session = sessions.getOrPut(path) { PdfBoxDesktopSession(indexedCache) }
+            val result = session.open(source, password)
+            result.onSuccess { openRes ->
+                val state = TabDocumentState(
+                    uriString = path,
+                    title = openRes.title,
+                    documentHash = openRes.documentHash,
+                    pageCount = openRes.pageCount,
+                    fileSizeBytes = openRes.fileSizeBytes,
+                    outline = openRes.outline,
+                    isPasswordProtected = false,
+                    passwordError = null
+                )
+                tabStates[path] = state
+                recordRecent(state)
+                renderActivePages()
+            }.onFailure { err ->
+                if (err is PasswordRequiredException) {
+                    tabStates[path] = TabDocumentState(
+                        uriString = path,
+                        title = file.name,
+                        isPasswordProtected = true,
+                        passwordError = if (password != null) "Incorrect password. Try again." else null
+                    )
+                    primaryPageBitmap = null
+                    secondaryPageBitmap = null
+                } else {
+                    statusMessage = "Could not open ${file.name}: ${err.message}"
+                }
+            }
+            isLoadingPage = false
+        }
+    }
+
+    fun selectTab(uriString: String) {
+        tabsManager.selectTab(uriString)
+        searchMatches = emptyList()
+        renderActivePages()
+    }
+
+    fun switchToNextTab(reverse: Boolean = false) {
+        tabsManager.switchToNextTab(reverse)
+        searchMatches = emptyList()
+        renderActivePages()
+    }
+
+    fun closeTab(uriString: String) {
+        sessions.remove(uriString)?.close()
+        tabStates.remove(uriString)
+        thumbnailCache.keys.filter { it.startsWith("$uriString#") }.forEach { thumbnailCache.remove(it) }
+        val next = tabsManager.closeTab(uriString)
+        if (next != null) {
+            renderActivePages()
+        } else {
+            primaryPageBitmap = null
+            secondaryPageBitmap = null
+        }
+    }
+
+    fun goToPage(pageIndex: Int) {
+        val doc = activeDoc ?: return
+        if (doc.pageCount <= 0) return
+        val clamped = pageIndex.coerceIn(0, doc.pageCount - 1)
+        if (clamped == doc.currentPage && primaryPageBitmap != null) return
+        tabStates[doc.uriString] = doc.copy(currentPage = clamped)
+        renderActivePages()
+    }
+
+    fun nextPage() {
+        val doc = activeDoc ?: return
+        val step = if (doc.isBookSpread) 2 else 1
+        goToPage(doc.currentPage + step)
+    }
+
+    fun previousPage() {
+        val doc = activeDoc ?: return
+        val step = if (doc.isBookSpread) 2 else 1
+        goToPage(doc.currentPage - step)
+    }
+
+    fun adjustZoom(delta: Float) {
+        val doc = activeDoc ?: return
+        val nextZoom = (doc.zoomFactor + delta).coerceIn(0.4f, 3.5f)
+        tabStates[doc.uriString] = doc.copy(zoomFactor = nextZoom)
+    }
+
+    fun resetZoom() {
+        val doc = activeDoc ?: return
+        tabStates[doc.uriString] = doc.copy(zoomFactor = 1.0f)
+    }
+
+    fun rotate90() {
+        val doc = activeDoc ?: return
+        val nextRot = (doc.rotationDegrees + 90) % 360
+        tabStates[doc.uriString] = doc.copy(rotationDegrees = nextRot)
+        thumbnailCache.keys.filter { it.startsWith("${doc.uriString}#") }.forEach { thumbnailCache.remove(it) }
+        renderActivePages()
+    }
+
+    fun toggleBookSpread() {
+        val doc = activeDoc ?: return
+        tabStates[doc.uriString] = doc.copy(isBookSpread = !doc.isBookSpread)
+        renderActivePages()
+    }
+
+    fun toggleNightFilter() {
+        val doc = activeDoc ?: return
+        tabStates[doc.uriString] = doc.copy(isNightFilter = !doc.isNightFilter)
+    }
+
+    fun addBookmarkForCurrentPage() {
+        val doc = activeDoc ?: return
+        val existing = bookmarksByUri[doc.uriString].orEmpty()
+        if (existing.any { it.pageIndex == doc.currentPage }) return
+        val item = BookmarkItem(
+            id = System.currentTimeMillis(),
+            documentUri = doc.uriString,
+            pageIndex = doc.currentPage,
+            label = "Page ${doc.currentPage + 1}",
+            createdAtEpochMs = System.currentTimeMillis()
+        )
+        bookmarksByUri[doc.uriString] = existing + item
+        statusMessage = "Bookmarked Page ${doc.currentPage + 1}"
+    }
+
+    fun removeBookmark(bookmark: BookmarkItem) {
+        val existing = bookmarksByUri[bookmark.documentUri].orEmpty()
+        bookmarksByUri[bookmark.documentUri] = existing.filterNot { it.id == bookmark.id }
+    }
+
+    fun runSearch(query: String) {
+        searchQuery = query
+        val doc = activeDoc ?: return
+        val session = sessions[doc.uriString] ?: return
+        if (query.isBlank()) {
+            searchMatches = emptyList()
+            return
+        }
+        scope.launch {
+            isSearching = true
+            session.search(query).onSuccess { matches ->
+                searchMatches = matches
+                if (matches.isNotEmpty()) {
+                    goToPage(matches.first().pageIndex)
+                }
+            }
+            isSearching = false
+        }
+    }
+
+    fun deleteCurrentPage() {
+        val doc = activeDoc ?: return
+        val session = sessions[doc.uriString] ?: return
+        if (doc.pageCount <= 1) {
+            statusMessage = "Cannot delete the only remaining page."
+            return
+        }
+        scope.launch {
+            session.deletePage(doc.currentPage, doc.uriString).onSuccess {
+                val newCount = doc.pageCount - 1
+                val nextPage = doc.currentPage.coerceAtMost(newCount - 1)
+                tabStates[doc.uriString] = doc.copy(pageCount = newCount, currentPage = nextPage)
+                thumbnailCache.keys.filter { it.startsWith("${doc.uriString}#") }.forEach { thumbnailCache.remove(it) }
+                renderActivePages()
+                statusMessage = "Deleted page and saved ${doc.title}"
+            }.onFailure { err ->
+                statusMessage = "Delete failed: ${err.message}"
+            }
+        }
+    }
+
+    fun saveActiveCopy(targetFile: File) {
+        val doc = activeDoc ?: return
+        val session = sessions[doc.uriString] ?: return
+        scope.launch {
+            session.saveCopy(targetFile.absolutePath).onSuccess {
+                statusMessage = "Saved to ${targetFile.name}"
+            }.onFailure { err ->
+                statusMessage = "Save failed: ${err.message}"
+            }
+        }
+    }
+
+    fun printActive() {
+        val doc = activeDoc ?: return
+        val session = sessions[doc.uriString] ?: return
+        scope.launch {
+            session.printDocument().onFailure { err ->
+                statusMessage = "Print failed: ${err.message}"
+            }
+        }
+    }
+
+    fun requestThumbnail(uriString: String, pageIndex: Int) {
+        val key = "$uriString#$pageIndex"
+        if (thumbnailCache.containsKey(key)) return
+        val doc = tabStates[uriString] ?: return
+        val session = sessions[uriString] ?: return
+        scope.launch {
+            session.renderThumbnail(pageIndex, targetWidthPx = 180, rotationDegrees = doc.rotationDegrees)
+                .onSuccess { bmp ->
+                    val img = withContext(Dispatchers.Default) { bmp.toComposeImageBitmap() }
+                    thumbnailCache[key] = img
+                }
+        }
+    }
+
+    private fun renderActivePages() {
+        val doc = activeDoc ?: return
+        if (doc.isPasswordProtected || doc.pageCount <= 0) return
+        val session = sessions[doc.uriString] ?: return
+        scope.launch {
+            isLoadingPage = true
+            val primaryRes = session.renderPage(doc.currentPage, dpi = 144f, rotationDegrees = doc.rotationDegrees)
+            primaryRes.onSuccess { bmp ->
+                primaryPageBitmap = withContext(Dispatchers.Default) { bmp.toComposeImageBitmap() }
+            }
+
+            if (doc.isBookSpread && doc.currentPage + 1 < doc.pageCount) {
+                val secondRes = session.renderPage(doc.currentPage + 1, dpi = 144f, rotationDegrees = doc.rotationDegrees)
+                secondRes.onSuccess { bmp ->
+                    secondaryPageBitmap = withContext(Dispatchers.Default) { bmp.toComposeImageBitmap() }
+                }
+            } else {
+                secondaryPageBitmap = null
+            }
+            isLoadingPage = false
+        }
+    }
+
+    private fun recordRecent(state: TabDocumentState) {
+        val item = PdfDocumentItem(
+            uriString = state.uriString,
+            name = state.title,
+            sizeBytes = state.fileSizeBytes,
+            pageCount = state.pageCount,
+            lastOpenedEpochMs = System.currentTimeMillis(),
+            documentHash = state.documentHash
+        )
+        recentFiles = listOf(item) + recentFiles.filterNot { it.uriString == state.uriString }.take(14)
+    }
+
+    fun runToolJob(label: String, openOutputOnSuccess: File? = null, block: suspend () -> Result<String>) {
+        scope.launch {
+            isBusyTool = true
+            statusMessage = "$label..."
+            block().onSuccess { msg ->
+                statusMessage = msg
+                if (openOutputOnSuccess != null && openOutputOnSuccess.exists()) {
+                    openFile(openOutputOnSuccess)
+                }
+            }.onFailure { err ->
+                statusMessage = "$label failed: ${err.message}"
+            }
+            isBusyTool = false
+        }
+    }
+
+    fun addCanvasOverlayAt(normX: Float, normY: Float) {
+        val doc = activeDoc ?: return
+        val page = doc.currentPage
+        val id = "ov_${System.currentTimeMillis()}"
+        when (overlayMode) {
+            CanvasOverlayMode.NONE -> Unit
+            CanvasOverlayMode.TEXT_NOTE -> {
+                pendingTextEdits = pendingTextEdits + PdfTextEditItem(
+                    id = id,
+                    pageIndex = page,
+                    normalizedX = normX.coerceIn(0.05f, 0.75f),
+                    normalizedY = normY.coerceIn(0.05f, 0.90f),
+                    normalizedWidth = 0.24f,
+                    normalizedHeight = 0.045f,
+                    replacementText = overlayLabelText.ifBlank { "Text Note" }
+                )
+            }
+            CanvasOverlayMode.HIGHLIGHT -> {
+                pendingMarkups = pendingMarkups + PdfTextMarkupItem(
+                    id = id,
+                    pageIndex = page,
+                    type = MarkupType.HIGHLIGHT,
+                    normalizedX = normX.coerceIn(0.02f, 0.70f),
+                    normalizedY = normY.coerceIn(0.02f, 0.94f),
+                    normalizedWidth = 0.25f,
+                    normalizedHeight = 0.03f
+                )
+            }
+            CanvasOverlayMode.STAMP -> {
+                pendingAnnotations = pendingAnnotations + PdfAnnotationItem.TextStamp(
+                    id = id,
+                    pageIndex = page,
+                    normalizedX = normX.coerceIn(0.05f, 0.70f),
+                    normalizedY = normY.coerceIn(0.05f, 0.90f),
+                    text = overlayLabelText.ifBlank { "APPROVED" }
+                )
+            }
+            CanvasOverlayMode.SHAPE_RECT -> {
+                pendingShapes = pendingShapes + PdfShapeAnnotation(
+                    id = id,
+                    pageIndex = page,
+                    kind = ShapeKind.RECTANGLE,
+                    startX = normX.coerceIn(0.05f, 0.80f),
+                    startY = normY.coerceIn(0.05f, 0.85f),
+                    endX = (normX + 0.18f).coerceAtMost(0.95f),
+                    endY = (normY + 0.10f).coerceAtMost(0.95f)
+                )
+            }
+            CanvasOverlayMode.SHAPE_ARROW -> {
+                pendingShapes = pendingShapes + PdfShapeAnnotation(
+                    id = id,
+                    pageIndex = page,
+                    kind = ShapeKind.ARROW,
+                    startX = normX.coerceIn(0.05f, 0.80f),
+                    startY = normY.coerceIn(0.05f, 0.85f),
+                    endX = (normX + 0.15f).coerceAtMost(0.95f),
+                    endY = (normY + 0.06f).coerceAtMost(0.95f)
+                )
+            }
+            CanvasOverlayMode.STICKY_NOTE -> {
+                pendingStickyNotes = pendingStickyNotes + PdfStickyNote(
+                    id = id,
+                    pageIndex = page,
+                    normalizedX = normX.coerceIn(0.05f, 0.90f),
+                    normalizedY = normY.coerceIn(0.05f, 0.90f),
+                    title = "Note",
+                    body = overlayLabelText.ifBlank { "Reviewer comment" }
+                )
+            }
+            CanvasOverlayMode.REDACT_BOX -> {
+                val rect = PlatformRect(
+                    left = normX.coerceIn(0.02f, 0.75f),
+                    top = normY.coerceIn(0.02f, 0.92f),
+                    right = (normX + 0.22f).coerceAtMost(0.98f),
+                    bottom = (normY + 0.04f).coerceAtMost(0.98f)
+                )
+                val existing = pendingRedactions[page].orEmpty()
+                pendingRedactions = pendingRedactions + (page to (existing + rect))
+            }
+            CanvasOverlayMode.FORM_FIELD -> {
+                val src = File(doc.uriString)
+                val out = File(src.parentFile, "${src.nameWithoutExtension}_form.pdf")
+                val rect = PlatformRect(
+                    left = normX.coerceIn(0.05f, 0.70f),
+                    top = normY.coerceIn(0.05f, 0.90f),
+                    right = (normX + 0.25f).coerceAtMost(0.95f),
+                    bottom = (normY + 0.045f).coerceAtMost(0.95f)
+                )
+                runToolJob("Add Form Field", openOutputOnSuccess = out) {
+                    manipulator.addTextFormField(
+                        src,
+                        out,
+                        page,
+                        overlayLabelText.ifBlank { "field_${System.currentTimeMillis() % 1000}" },
+                        rect
+                    ).map { "Added form field to ${out.name}" }
+                }
+                overlayMode = CanvasOverlayMode.NONE
+            }
+        }
+    }
+
+    fun clearPendingOverlays() {
+        pendingTextEdits = emptyList()
+        pendingMarkups = emptyList()
+        pendingShapes = emptyList()
+        pendingStickyNotes = emptyList()
+        pendingAnnotations = emptyList()
+        pendingRedactions = emptyMap()
+    }
+
+    fun applyPendingOverlaysAndSave(outputFile: File) {
+        val doc = activeDoc ?: return
+        val src = File(doc.uriString)
+        runToolJob("Apply Markups & Redactions", openOutputOnSuccess = outputFile) {
+            val hasMarkups = pendingTextEdits.isNotEmpty() ||
+                pendingMarkups.isNotEmpty() ||
+                pendingShapes.isNotEmpty() ||
+                pendingStickyNotes.isNotEmpty() ||
+                pendingAnnotations.isNotEmpty()
+
+            if (hasMarkups) {
+                val tempOut = if (pendingRedactions.isNotEmpty()) {
+                    File(outputFile.parentFile, "${outputFile.nameWithoutExtension}_tmp_m.pdf")
+                } else {
+                    outputFile
+                }
+                manipulator.applyMarkupsAndAnnotations(
+                    sourceFile = src,
+                    outputFile = tempOut,
+                    textEdits = pendingTextEdits,
+                    markups = pendingMarkups,
+                    shapes = pendingShapes,
+                    stickyNotes = pendingStickyNotes,
+                    annotations = pendingAnnotations
+                ).getOrThrow()
+
+                if (pendingRedactions.isNotEmpty()) {
+                    manipulator.trueRedact(tempOut, outputFile, pendingRedactions).getOrThrow()
+                    tempOut.delete()
+                }
+            } else if (pendingRedactions.isNotEmpty()) {
+                manipulator.trueRedact(src, outputFile, pendingRedactions).getOrThrow()
+            }
+            clearPendingOverlays()
+            overlayMode = CanvasOverlayMode.NONE
+            Result.success("Saved markups to ${outputFile.name}")
+        }
+    }
+
+    fun inspectActiveForms() {
+        val doc = activeDoc ?: return
+        scope.launch {
+            manipulator.inspectAcroFormFields(File(doc.uriString))
+                .onSuccess { fields ->
+                    inspectedFormFields = fields
+                    if (fields.isEmpty()) statusMessage = "No AcroForm fields found; use Add Field to create one."
+                }
+                .onFailure { statusMessage = "Form inspect failed: ${it.message}" }
+        }
+    }
+
+    fun disposeAll() {
+        sessions.values.forEach { it.close() }
+        sessions.clear()
+    }
+}
