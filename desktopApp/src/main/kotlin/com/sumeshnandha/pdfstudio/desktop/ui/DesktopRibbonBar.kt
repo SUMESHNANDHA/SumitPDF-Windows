@@ -221,31 +221,35 @@ fun DesktopRibbonBar(
                         RibbonToolButton(Icons.AutoMirrored.Rounded.RotateRight, "Rotate 90°", palette.combineArrange, hasDoc) { state.rotate90() }
                         RibbonToolButton(
                             Icons.AutoMirrored.Rounded.MenuBook,
-                            "Book Spread",
+                            "Two-Page View",
                             palette.combineArrange,
                             hasDoc,
-                            active = doc?.isBookSpread == true
+                            active = doc?.isBookSpread == true,
+                            tooltip = "Show two pages side-by-side"
                         ) { state.toggleBookSpread() }
                         RibbonToolButton(
                             Icons.Rounded.DarkMode,
-                            "Night View",
+                            "Dark Page Mode",
                             palette.textViolet,
                             hasDoc,
-                            active = doc?.isNightFilter == true
+                            active = doc?.isNightFilter == true,
+                            tooltip = "Invert page colors for comfortable night reading"
                         ) { state.toggleNightFilter() }
                         RibbonToolButton(
                             Icons.Rounded.Description,
-                            "Reflow",
+                            "Easy Reading View",
                             palette.textViolet,
                             hasDoc,
-                            active = state.isReaderReflowMode
+                            active = state.isReaderReflowMode,
+                            tooltip = "Reflow text to fit screen width"
                         ) { state.toggleReaderReflow() }
                         RibbonToolButton(
                             Icons.Rounded.RecordVoiceOver,
-                            if (state.isSpeaking) "Stop TTS" else "Read Aloud",
+                            if (state.isSpeaking) "Stop Reading" else "Read Aloud",
                             palette.textViolet,
                             hasDoc,
-                            active = state.isSpeaking
+                            active = state.isSpeaking,
+                            tooltip = "Read current page out loud"
                         ) { state.toggleSpeaking() }
                         RibbonToolButton(
                             Icons.Rounded.Fullscreen,
@@ -432,15 +436,16 @@ fun DesktopRibbonBar(
                         ) { state.overlayMode = CanvasOverlayMode.MEASURE_DISTANCE }
                         RibbonToolButton(
                             Icons.Rounded.SquareFoot,
-                            "Area/Perim",
+                            "Measure Area",
                             palette.combineArrange,
                             hasDoc,
-                            active = state.overlayMode == CanvasOverlayMode.MEASURE_AREA
+                            active = state.overlayMode == CanvasOverlayMode.MEASURE_AREA,
+                            tooltip = "Measure perimeter and area on page"
                         ) { state.overlayMode = CanvasOverlayMode.MEASURE_AREA }
                         if (state.activePolygonPoints.size >= 3) {
                             RibbonToolButton(
                                 Icons.Rounded.CheckCircle,
-                                "Finish Poly",
+                                "Finish Shape",
                                 palette.shrinkProtect,
                                 hasDoc
                             ) { state.finishPolygonOrArea() }
@@ -449,7 +454,7 @@ fun DesktopRibbonBar(
                             state.refreshComments()
                             state.openToolInInspector(DesktopToolId.COMMENTS_MANAGER)
                         }
-                        RibbonToolButton(Icons.Rounded.DynamicForm, "Forms", palette.signCoral, hasDoc) {
+                        RibbonToolButton(Icons.Rounded.DynamicForm, "Fillable Forms", palette.signCoral, hasDoc, tooltip = "Fill or create fillable form fields") {
                             state.inspectActiveForms()
                             state.openToolInInspector(DesktopToolId.FORMS_DESIGNER)
                         }
@@ -481,29 +486,29 @@ fun DesktopRibbonBar(
                         RibbonToolButton(Icons.Rounded.MergeType, "Combine PDFs", palette.combineArrange, true) {
                             state.openToolInInspector(DesktopToolId.MERGE)
                         }
-                        RibbonToolButton(Icons.AutoMirrored.Rounded.CallSplit, "Split / Burst", palette.combineArrange, hasDoc) {
+                        RibbonToolButton(Icons.AutoMirrored.Rounded.CallSplit, "Split PDF", palette.combineArrange, hasDoc, tooltip = "Extract pages or split into single pages") {
                             state.openToolInInspector(DesktopToolId.SPLIT_EXTRACT)
                         }
-                        RibbonToolButton(Icons.Rounded.DeleteOutline, "Delete Page", palette.signCoral, hasDoc && (doc?.pageCount ?: 0) > 1) {
+                        RibbonToolButton(Icons.Rounded.DeleteOutline, "Delete Page", palette.signCoral, hasDoc && (doc?.pageCount ?: 0) > 1, tooltip = "Delete active page (Del)") {
                             state.deleteCurrentPage()
                         }
-                        RibbonToolButton(Icons.Rounded.Crop, "Crop & Trim", palette.combineArrange, hasDoc) {
+                        RibbonToolButton(Icons.Rounded.Crop, "Crop & Resize", palette.combineArrange, hasDoc, tooltip = "Crop margins or make all pages A4 size") {
                             state.openToolInInspector(DesktopToolId.CROP_TRIM)
                         }
-                        RibbonToolButton(Icons.Rounded.LayersClear, "Flatten PDF", palette.shrinkProtect, hasDoc) {
+                        RibbonToolButton(Icons.Rounded.LayersClear, "Lock Edits", palette.shrinkProtect, hasDoc, tooltip = "Make forms & signatures uneditable (Flatten)") {
                             state.openToolInInspector(DesktopToolId.CROP_TRIM)
                         }
                         RibbonDivider(borderColor)
                         RibbonToolButton(Icons.Rounded.WaterDrop, "Watermark", palette.combineArrange, hasDoc) {
                             state.openToolInInspector(DesktopToolId.WATERMARK_NUMBERS)
                         }
-                        RibbonToolButton(Icons.Rounded.FormatListNumbered, "Headers / Bates", palette.combineArrange, hasDoc) {
+                        RibbonToolButton(Icons.Rounded.FormatListNumbered, "Headers & Legal #", palette.combineArrange, hasDoc, tooltip = "Headers, footers, page numbers, and legal numbering (Bates)") {
                             state.openToolInInspector(DesktopToolId.WATERMARK_NUMBERS)
                         }
                     }
 
                     RibbonTab.CONVERT_OCR -> {
-                        RibbonToolButton(Icons.Rounded.DocumentScanner, "Searchable OCR", palette.textViolet, hasDoc) {
+                        RibbonToolButton(Icons.Rounded.DocumentScanner, "Recognize Text", palette.textViolet, hasDoc, tooltip = "Make scanned PDFs searchable (OCR)") {
                             state.refreshInstalledOcrPacks()
                             state.openToolInInspector(DesktopToolId.OCR_SEARCHABLE)
                         }
@@ -529,10 +534,10 @@ fun DesktopRibbonBar(
                         RibbonToolButton(Icons.Rounded.Compress, "Shrink Size", palette.shrinkProtect, hasDoc) {
                             state.openToolInInspector(DesktopToolId.COMPRESS)
                         }
-                        RibbonToolButton(Icons.Rounded.Lock, "Lock / Unlock", palette.shrinkProtect, hasDoc) {
+                        RibbonToolButton(Icons.Rounded.Lock, "Password Protect", palette.shrinkProtect, hasDoc, tooltip = "Strong 256-bit encryption (AES-256)") {
                             state.openToolInInspector(DesktopToolId.LOCK_UNLOCK)
                         }
-                        RibbonToolButton(Icons.Rounded.CleaningServices, "Clean / PDF/A", palette.shrinkProtect, hasDoc) {
+                        RibbonToolButton(Icons.Rounded.CleaningServices, "Clean & Archive", palette.shrinkProtect, hasDoc, tooltip = "Remove hidden data or convert to Long-Term Archive (PDF/A)") {
                             state.openToolInInspector(DesktopToolId.METADATA_PDFA_REPAIR)
                         }
                         RibbonToolButton(Icons.Rounded.AutoFixHigh, "Repair PDF", palette.shrinkProtect, hasDoc) {
@@ -542,16 +547,16 @@ fun DesktopRibbonBar(
                         RibbonToolButton(Icons.AutoMirrored.Rounded.CompareArrows, "Compare PDFs", palette.textViolet, hasDoc) {
                             state.openToolInInspector(DesktopToolId.COMPARE_PDFS)
                         }
-                        RibbonToolButton(Icons.Rounded.VerifiedUser, "X.509 Sign", palette.signCoral, hasDoc) {
+                        RibbonToolButton(Icons.Rounded.VerifiedUser, "Certificate Sign", palette.signCoral, hasDoc, tooltip = "Digital Certificate Sign (.pfx / .p12)") {
                             state.openToolInInspector(DesktopToolId.X509_SIGN)
                         }
                         RibbonToolButton(Icons.Rounded.QrCode2, "QR Studio", palette.scanCreate, true) {
                             state.openToolInInspector(DesktopToolId.QR_STUDIO)
                         }
-                        RibbonToolButton(Icons.Rounded.Build, "Batch Wizard", palette.shrinkProtect, true) {
+                        RibbonToolButton(Icons.Rounded.Build, "Batch Process", palette.shrinkProtect, true, tooltip = "Run tools across entire folders") {
                             state.openToolInInspector(DesktopToolId.BATCH_WIZARD)
                         }
-                        RibbonToolButton(Icons.Rounded.PlayArrow, "Macros", palette.textViolet, hasDoc) {
+                        RibbonToolButton(Icons.Rounded.PlayArrow, "Workflows", palette.textViolet, hasDoc, tooltip = "Automated multi-step workflows (Macros)") {
                             state.openToolInInspector(DesktopToolId.MACRO_CHAINS)
                         }
                     }

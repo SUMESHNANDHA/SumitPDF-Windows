@@ -266,13 +266,13 @@ data class MeasurementSegment(
 )
 
 enum class MacroStepType(val label: String) {
-    SANITIZE("Full Sanitization"),
-    STRIP_METADATA("Strip Metadata"),
+    SANITIZE("Remove All Hidden Data"),
+    STRIP_METADATA("Clean Author & File Info"),
     WATERMARK("Add Diagonal Watermark"),
-    BATES_NUMBER("Add Bates Numbering"),
-    COMPRESS_1MB("Compress (< 1 MB)"),
-    PDF_A("Convert to PDF/A"),
-    PROTECT_AES256("Lock with AES-256")
+    BATES_NUMBER("Add Legal Numbering (Bates)"),
+    COMPRESS_1MB("Shrink File Size (< 1 MB)"),
+    PDF_A("Long-Term Archive (PDF/A)"),
+    PROTECT_AES256("Password Protect")
 }
 
 data class MacroChain(

@@ -110,13 +110,13 @@ fun DesktopToolsPanel(state: DesktopWorkspaceState) {
                 ToolEntryCard("Sign, Markup & Redact", "Text, Stamps, Shapes, Notes", palette.signCoral) {
                     state.activeTool = DesktopToolId.SIGN_MARKUP_REDACT
                 }
-                ToolEntryCard("Forms & Field Designer", "Fill or create AcroForm fields", palette.signCoral) {
+                ToolEntryCard("Fillable Forms", "Fill or create fillable form fields", palette.signCoral) {
                     state.inspectActiveForms()
                     state.activeTool = DesktopToolId.FORMS_DESIGNER
                 }
 
                 SectionLabel("EXTRACT & CONVERT")
-                ToolEntryCard("Searchable OCR", "Tess4J multi-script + RTL", palette.textViolet) {
+                ToolEntryCard("Recognize Text (OCR)", "Make scanned PDFs searchable", palette.textViolet) {
                     state.refreshInstalledOcrPacks()
                     state.activeTool = DesktopToolId.OCR_SEARCHABLE
                 }
@@ -243,7 +243,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 },
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Burst All Pages to Folder") }
+            ) { Text("Split Into Single Pages") }
 
             var pagesPerSplit by remember { mutableStateOf("2") }
             OutlinedTextField(
@@ -407,20 +407,20 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 },
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Normalize Mixed Sizes -> A4") }
+            ) { Text("Make All Pages A4 Size") }
             OutlinedButton(
                 onClick = {
                     activeFile?.let { src ->
-                        saveFile("Save Flattened PDF", "${src.nameWithoutExtension}_flat.pdf")?.let { out ->
-                            state.runToolJob("Flatten Annotations & Forms", openOutputOnSuccess = out) {
-                                state.manipulator.flattenExistingPdf(src, out).map { "Flattened -> ${out.name}" }
+                        saveFile("Lock Edits Permanently", "${src.nameWithoutExtension}_flat.pdf")?.let { out ->
+                            state.runToolJob("Lock Edits Permanently", openOutputOnSuccess = out) {
+                                state.manipulator.flattenExistingPdf(src, out).map { "Locked edits -> ${out.name}" }
                             }
                         }
                     }
                 },
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Flatten Existing Forms & Markups") }
+            ) { Text("Lock Edits Permanently") }
             OutlinedButton(
                 onClick = {
                     activeFile?.let { src ->
@@ -475,24 +475,24 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
             OutlinedTextField(
                 value = batesPrefix,
                 onValueChange = { batesPrefix = it },
-                label = { Text("Bates Prefix") },
+                label = { Text("Legal Numbering Prefix (Bates)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedButton(
                 onClick = {
                     activeFile?.let { src ->
-                        saveFile("Save Bates PDF", "${src.nameWithoutExtension}_bates.pdf")?.let { out ->
-                            state.runToolJob("Add Bates Numbers", openOutputOnSuccess = out) {
+                        saveFile("Save Numbered PDF", "${src.nameWithoutExtension}_bates.pdf")?.let { out ->
+                            state.runToolJob("Legal Numbering (Bates)", openOutputOnSuccess = out) {
                                 state.manipulator.addBatesNumbers(src, out, BatesNumberOptions(prefix = batesPrefix))
-                                    .map { "Added Bates # -> ${out.name}" }
+                                    .map { "Added legal numbering -> ${out.name}" }
                             }
                         }
                     }
                 },
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Apply Bates Numbering") }
+            ) { Text("Apply Legal Numbering (Bates)") }
 
             HorizontalDivider()
             var headerText by remember { mutableStateOf("CONFIDENTIAL") }
@@ -587,16 +587,16 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
             Button(
                 onClick = {
                     val src = activeFile ?: return@Button
-                    val out = saveFile("Save Encrypted PDF", "${src.nameWithoutExtension}_locked.pdf") ?: return@Button
-                    state.runToolJob("Lock PDF (AES-256)", openOutputOnSuccess = out) {
+                    val out = saveFile("Password Protect PDF", "${src.nameWithoutExtension}_locked.pdf") ?: return@Button
+                    state.runToolJob("Password Protect", openOutputOnSuccess = out) {
                         state.manipulator.protectPdf(
                             src, out, pwd, pwd, PdfPermissionOptions(allowPrint, allowCopy, allowModify)
-                        ).map { "Locked -> ${out.name}" }
+                        ).map { "Password protected -> ${out.name}" }
                     }
                 },
                 enabled = activeFile != null && pwd.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Lock with AES-256") }
+            ) { Text("Password Protect (256-bit)") }
             OutlinedButton(
                 onClick = {
                     activeFile?.let { src ->
@@ -627,22 +627,22 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
             OutlinedButton(
                 onClick = {
                     activeFile?.let { src ->
-                        saveFile("Save Sanitized PDF", "${src.nameWithoutExtension}_sanitized.pdf")?.let { out ->
-                            state.runToolJob("Full Sanitization", openOutputOnSuccess = out) {
+                        saveFile("Remove All Hidden Data", "${src.nameWithoutExtension}_sanitized.pdf")?.let { out ->
+                            state.runToolJob("Remove All Hidden Data", openOutputOnSuccess = out) {
                                 state.manipulator.sanitizeDocument(src, out)
-                                    .map { "Sanitized (metadata, comments, bookmarks, JS) -> ${out.name}" }
+                                    .map { "Removed author info, comments & scripts -> ${out.name}" }
                             }
                         }
                     }
                 },
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Full Sanitization (All Hidden Data)") }
+            ) { Text("Remove All Hidden Data") }
             OutlinedButton(
                 onClick = {
                     activeFile?.let { src ->
-                        saveFile("Save PDF/A", "${src.nameWithoutExtension}_pdfa.pdf")?.let { out ->
-                            state.runToolJob("Archive PDF/A", openOutputOnSuccess = out) {
+                        saveFile("Long-Term Archive (PDF/A)", "${src.nameWithoutExtension}_pdfa.pdf")?.let { out ->
+                            state.runToolJob("Long-Term Archive (PDF/A)", openOutputOnSuccess = out) {
                                 state.manipulator.pdfToPdfA(src, out).map { "Archived PDF/A -> ${out.name}" }
                             }
                         }
@@ -650,7 +650,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 },
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Convert to PDF/A (sRGB)") }
+            ) { Text("Long-Term Archive (PDF/A)") }
             OutlinedButton(
                 onClick = {
                     activeFile?.let { src ->
@@ -669,17 +669,17 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
             OutlinedButton(
                 onClick = {
                     activeFile?.let { src ->
-                        saveFile("Save Optimized PDF", "${src.nameWithoutExtension}_purged.pdf")?.let { out ->
-                            state.runToolJob("Purge Unused Objects", openOutputOnSuccess = out) {
+                        saveFile("Deep Clean File Size", "${src.nameWithoutExtension}_purged.pdf")?.let { out ->
+                            state.runToolJob("Deep Clean File Size", openOutputOnSuccess = out) {
                                 state.highDemandEngine.optimizePurgeUnusedObjects(src, out)
-                                    .map { saved -> "Purged unused objects (saved ${saved / 1024} KB)" }
+                                    .map { saved -> "Deep cleaned (saved ${saved / 1024} KB)" }
                             }
                         }
                     }
                 },
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Purge Unused Objects") }
+            ) { Text("Deep Clean File Size") }
             OutlinedButton(
                 onClick = {
                     activeFile?.let { src ->
@@ -834,7 +834,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 ) { Text("Save Filled Form") }
             }
             HorizontalDivider()
-            Text("Form Field Designer:", style = MaterialTheme.typography.labelMedium)
+            Text("Create Fillable Form:", style = MaterialTheme.typography.labelMedium)
             OutlinedButton(
                 onClick = {
                     state.overlayLabelText = "field_${System.currentTimeMillis() % 1000}"
@@ -842,13 +842,13 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 },
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(if (state.overlayMode == CanvasOverlayMode.FORM_FIELD) "Click on Page to Place Field" else "+ Add Text Form Field") }
+            ) { Text(if (state.overlayMode == CanvasOverlayMode.FORM_FIELD) "Click on Page to Place Field" else "+ Add Text Box") }
             OutlinedButton(
                 onClick = {
                     activeFile?.let { src ->
                         saveFile("Save Form with Checkbox", "${src.nameWithoutExtension}_chk.pdf")?.let { out ->
                             val p = state.activeDoc?.currentPage ?: 0
-                            state.runToolJob("Add Checkbox Field", openOutputOnSuccess = out) {
+                            state.runToolJob("Add Checkbox", openOutputOnSuccess = out) {
                                 state.waveCEngine.addCheckboxFormField(src, out, p, "agree_${System.currentTimeMillis() % 1000}", PlatformRect(0.1f, 0.2f, 0.14f, 0.24f))
                                     .map { "Added checkbox -> ${out.name}" }
                             }
@@ -857,22 +857,22 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 },
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("+ Add Checkbox Field") }
+            ) { Text("+ Add Checkbox") }
             OutlinedButton(
                 onClick = {
                     activeFile?.let { src ->
                         saveFile("Save Form with Dropdown", "${src.nameWithoutExtension}_dd.pdf")?.let { out ->
                             val p = state.activeDoc?.currentPage ?: 0
-                            state.runToolJob("Add Dropdown Field", openOutputOnSuccess = out) {
+                            state.runToolJob("Add Dropdown Menu", openOutputOnSuccess = out) {
                                 state.waveCEngine.addDropdownFormField(src, out, p, "choice_${System.currentTimeMillis() % 1000}", listOf("Approved", "Pending", "Rejected"), PlatformRect(0.1f, 0.3f, 0.4f, 0.35f))
-                                    .map { "Added dropdown -> ${out.name}" }
+                                    .map { "Added dropdown menu -> ${out.name}" }
                             }
                         }
                     }
                 },
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("+ Add Dropdown Field") }
+            ) { Text("+ Add Dropdown Menu") }
             OutlinedButton(
                 onClick = {
                     activeFile?.let { src ->
@@ -904,18 +904,18 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
             OutlinedButton(
                 onClick = {
                     activeFile?.let { src ->
-                        saveFile("Save Form with ListBox", "${src.nameWithoutExtension}_list.pdf")?.let { out ->
+                        saveFile("Save Form with Selection List", "${src.nameWithoutExtension}_list.pdf")?.let { out ->
                             val p = state.activeDoc?.currentPage ?: 0
-                            state.runToolJob("Add ListBox", openOutputOnSuccess = out) {
+                            state.runToolJob("Add Selection List", openOutputOnSuccess = out) {
                                 state.highDemandEngine.addListBoxField(src, out, p, "list_${System.currentTimeMillis() % 1000}", listOf("Option A", "Option B", "Option C"), PlatformRect(0.1f, 0.45f, 0.35f, 0.58f))
-                                    .map { "Added ListBox -> ${out.name}" }
+                                    .map { "Added Selection List -> ${out.name}" }
                             }
                         }
                     }
                 },
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("+ Add ListBox Field") }
+            ) { Text("+ Add Selection List") }
             OutlinedButton(
                 onClick = {
                     activeFile?.let { src ->
@@ -976,8 +976,8 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                     val src = activeFile
                     val cert = pfxFile
                     if (src != null && cert != null) {
-                        saveFile("Save Digitally Signed PDF", "${src.nameWithoutExtension}_signed.pdf")?.let { out ->
-                            state.runToolJob("X.509 Digital Sign", openOutputOnSuccess = out) {
+                        saveFile("Digital Certificate Sign", "${src.nameWithoutExtension}_signed.pdf")?.let { out ->
+                            state.runToolJob("Digital Certificate Sign", openOutputOnSuccess = out) {
                                 state.waveCEngine.signPdfWithPkcs12(src, out, cert, certPwd, reason)
                                     .map { "Digitally signed -> ${out.name}" }
                             }
@@ -986,7 +986,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 },
                 enabled = activeFile != null && pfxFile != null,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Sign with X.509 Certificate") }
+            ) { Text("Digital Certificate Sign (.pfx / .p12)") }
         }
 
         DesktopToolId.COMMENTS_MANAGER -> {
@@ -1086,9 +1086,9 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
             Button(
                 onClick = {
                     activeFile?.let { src ->
-                        saveFile("Save Macro Output", "${src.nameWithoutExtension}_macro.pdf")?.let { out ->
+                        saveFile("Save Workflow Output", "${src.nameWithoutExtension}_workflow.pdf")?.let { out ->
                             val chain = MacroChain(name = chainName, steps = selectedSteps, watermarkText = wmText)
-                            state.runToolJob("Run Macro '$chainName'", openOutputOnSuccess = out) {
+                            state.runToolJob("Run Workflow '$chainName'", openOutputOnSuccess = out) {
                                 state.waveCEngine.runMacroChain(src, out, chain)
                             }
                         }
@@ -1096,7 +1096,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 },
                 enabled = activeFile != null && selectedSteps.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Execute Macro Chain (${selectedSteps.size})") }
+            ) { Text("Run Automated Workflow (${selectedSteps.size})") }
         }
 
         DesktopToolId.EXTRACT_CONVERT -> {

@@ -464,7 +464,7 @@ fun LeftDocumentRail(state: DesktopWorkspaceState) {
                                 OutlinedTextField(
                                     value = newTocTitle,
                                     onValueChange = { newTocTitle = it },
-                                    placeholder = { Text("Add TOC bookmark...") },
+                                    placeholder = { Text("Add to Table of Contents...") },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -564,7 +564,7 @@ fun LeftDocumentRail(state: DesktopWorkspaceState) {
                     LeftRailTab.LAYERS -> {
                         if (state.activeLayers.isEmpty()) {
                             Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                                Text("No PDF Layers (OCG) in this document.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Show or hide PDF layers — none found in this document.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         } else {
                             LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -687,7 +687,7 @@ fun CenterPdfCanvas(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            "Reader View — Page ${doc.currentPage + 1}",
+                            "Easy Reading View — Page ${doc.currentPage + 1}",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -1355,13 +1355,13 @@ fun RightInspectorPanel(state: DesktopWorkspaceState) {
                             }
                             OutlinedButton(
                                 onClick = {
-                                    DesktopFileDialogs.saveFile("Export Diagnostics Log", "sumitpdf_diagnostics.txt", "txt")?.let {
+                                    DesktopFileDialogs.saveFile("Export Error Report", "sumitpdf_error_report.txt", "txt")?.let {
                                         state.exportDiagnosticsLog(it)
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Export Diagnostics Log")
+                                Text("Error Report (No Document Data)")
                             }
 
                             OutlinedButton(

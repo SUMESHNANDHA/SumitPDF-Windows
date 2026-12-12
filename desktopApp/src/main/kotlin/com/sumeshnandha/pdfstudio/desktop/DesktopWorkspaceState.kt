@@ -124,8 +124,8 @@ enum class CanvasOverlayMode {
 
 enum class LeftRailTab(val label: String) {
     THUMBNAILS("Pages"),
-    OUTLINE("TOC"),
-    BOOKMARKS("Marks"),
+    OUTLINE("Contents"),
+    BOOKMARKS("Bookmarks"),
     LAYERS("Layers"),
     ATTACHMENTS("Files")
 }
