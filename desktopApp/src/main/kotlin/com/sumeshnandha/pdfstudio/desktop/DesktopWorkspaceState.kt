@@ -27,6 +27,7 @@ import com.sumeshnandha.pdfstudio.domain.model.BookmarkItem
 import com.sumeshnandha.pdfstudio.domain.model.CompareResult
 import com.sumeshnandha.pdfstudio.domain.model.CompressionReport
 import com.sumeshnandha.pdfstudio.domain.model.CropScope
+import com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent
 import com.sumeshnandha.pdfstudio.domain.model.DocumentSource
 import com.sumeshnandha.pdfstudio.domain.model.ExportFormat
 import com.sumeshnandha.pdfstudio.domain.model.ImagePageSize
@@ -107,6 +108,13 @@ enum class InspectorSection(val label: String) {
     SEARCH("Find")
 }
 
+enum class LegalDialogType(val title: String) {
+    ABOUT("About SumitPDF"),
+    PRIVACY("Privacy Policy"),
+    TERMS("Terms & Conditions"),
+    LICENSES("Open-Source Licenses")
+}
+
 data class TabDocumentState(
     val uriString: String,
     val title: String,
@@ -144,6 +152,7 @@ class DesktopWorkspaceState(
     var isLockedByHello by mutableStateOf(savedSettings.windowsHelloLockEnabled)
     var helloLockMessage by mutableStateOf<String?>(null)
     var installedOcrPacks by mutableStateOf(ocrLanguageManager.installedPackCodes())
+    var activeLegalDialog by mutableStateOf<LegalDialogType?>(null)
 
     val tabsManager = OpenTabsManager()
     private val sessions = mutableMapOf<String, PdfBoxDesktopSession>()
@@ -258,6 +267,45 @@ class DesktopWorkspaceState(
                 }
             }
         }
+    }
+
+    fun openFeedbackEmail() {
+        val subject = java.net.URLEncoder.encode("SumitPDF Windows Feedback", "UTF-8").replace("+", "%20")
+        val uri = java.net.URI("mailto:${DesktopLegalContent.SUPPORT_EMAIL}?subject=$subject")
+        runCatching {
+            if (java.awt.Desktop.isDesktopSupported()) {
+                java.awt.Desktop.getDesktop().mail(uri)
+                statusMessage = "Opened mail client for ${DesktopLegalContent.SUPPORT_EMAIL}"
+            }
+        }.onFailure {
+            statusMessage = "Email: ${DesktopLegalContent.SUPPORT_EMAIL}"
+        }
+    }
+
+    fun openGitHubIssues() {
+        updateChecker.openReleasePageInBrowser(DesktopLegalContent.GITHUB_ISSUES_URL)
+    }
+
+    fun exportDiagnosticsLog(outputFile: File) {
+        val version = System.getProperty("sumitpdf.version", "1.0.0")
+        val rt = Runtime.getRuntime()
+        val usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)
+        val maxMb = rt.maxMemory() / (1024 * 1024)
+        val logText = buildString {
+            appendLine("=== SumitPDF Windows Diagnostics Log ===")
+            appendLine("App Version: $version")
+            appendLine("OS: ${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")})")
+            appendLine("Java: ${System.getProperty("java.version")} (${System.getProperty("java.vendor")})")
+            appendLine("JVM Memory: ${usedMb} MB / ${maxMb} MB")
+            appendLine("Theme Mode: ${themeMode.name}")
+            appendLine("Windows Hello Lock: $windowsHelloLockEnabled")
+            appendLine("Installed OCR Packs: ${installedOcrPacks.joinToString(", ").ifEmpty { "None" }}")
+            appendLine("Open Tabs Count: ${tabsManager.tabs.value.size}")
+            appendLine("Note: Document names and file contents are excluded for privacy.")
+        }
+        outputFile.parentFile?.mkdirs()
+        outputFile.writeText(logText)
+        statusMessage = "Exported diagnostics -> ${outputFile.name}"
     }
 
     private fun persistSettings() {

@@ -1,7 +1,8 @@
 # Privacy Policy — SumitPDF for Windows
 
-**Effective Date:** December 2026  
-**Developer:** Sumesh Nandha
+**Last Updated:** December 2026  
+**Developer:** Sumesh Nandha  
+**Support Email:** `visioncrafters.global@gmail.com`
 
 SumitPDF is built on a **100% offline-first, zero-tracking** architecture.
 

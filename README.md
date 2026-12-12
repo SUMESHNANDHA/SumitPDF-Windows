@@ -35,3 +35,9 @@ GitHub Releases also ship `SumitPDF-Portable-<Version>-x64.zip`. When `portable.
 
 ## Code Signing Policy
 Official Windows releases of SumitPDF are built exclusively from tagged source commits in this repository via **GitHub Actions** (`windows-latest`), never on developer workstations. Release binaries are submitted for free open-source Authenticode code signing via **SignPath Foundation**, with signing requests reviewed and approved by the project maintainer (**SUMESHNANDHA**).
+
+## Developer & Support
+- **Developer:** Sumesh Nandha
+- **Support & Feedback:** `visioncrafters.global@gmail.com`
+- **Issues & Bug Reports:** [GitHub Issues](https://github.com/SUMESHNANDHA/SumitPDF-Windows/issues)
+- **License:** [MIT](LICENSE) — Copyright © 2026 SUMESH NANDHA

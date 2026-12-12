@@ -34,13 +34,16 @@ import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.DynamicForm
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.Highlight
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MergeType
@@ -423,6 +426,25 @@ fun DesktopRibbonBar(
                             palette.combineArrange,
                             true
                         ) { state.checkForUpdates() }
+                        RibbonDivider(borderColor)
+                        RibbonToolButton(
+                            Icons.Rounded.Email,
+                            "Feedback",
+                            palette.scanCreate,
+                            true
+                        ) { state.openFeedbackEmail() }
+                        RibbonToolButton(
+                            Icons.Rounded.Security,
+                            "Privacy",
+                            palette.shrinkProtect,
+                            true
+                        ) { state.activeLegalDialog = com.sumeshnandha.pdfstudio.desktop.LegalDialogType.PRIVACY }
+                        RibbonToolButton(
+                            Icons.Rounded.Info,
+                            "About",
+                            palette.textViolet,
+                            true
+                        ) { state.activeLegalDialog = com.sumeshnandha.pdfstudio.desktop.LegalDialogType.ABOUT }
                         RibbonToolButton(
                             Icons.Rounded.Add,
                             "All Settings",

@@ -1072,11 +1072,86 @@ fun RightInspectorPanel(state: DesktopWorkspaceState) {
                             ) {
                                 Text("Associate .pdf with SumitPDF")
                             }
+
+                            HorizontalDivider(color = borderColor)
+                            Text("Support, Privacy & Legal", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                            OutlinedButton(onClick = { state.openFeedbackEmail() }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Send Feedback / Support")
+                            }
+                            OutlinedButton(onClick = { state.openGitHubIssues() }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Report Issue on GitHub")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val dialog = java.awt.FileDialog(null as java.awt.Frame?, "Export Diagnostics Log", java.awt.FileDialog.SAVE).apply {
+                                        file = "sumitpdf_diagnostics.txt"
+                                        isVisible = true
+                                    }
+                                    val dir = dialog.directory
+                                    val f = dialog.file
+                                    if (dir != null && f != null) {
+                                        state.exportDiagnosticsLog(File(dir, f))
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Export Diagnostics Log")
+                            }
+
+                            OutlinedButton(
+                                onClick = { state.activeLegalDialog = com.sumeshnandha.pdfstudio.desktop.LegalDialogType.PRIVACY },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Privacy Policy") }
+
+                            OutlinedButton(
+                                onClick = { state.activeLegalDialog = com.sumeshnandha.pdfstudio.desktop.LegalDialogType.TERMS },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Terms & Conditions") }
+
+                            OutlinedButton(
+                                onClick = { state.activeLegalDialog = com.sumeshnandha.pdfstudio.desktop.LegalDialogType.LICENSES },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Open-Source Licenses") }
+
+                            OutlinedButton(
+                                onClick = { state.activeLegalDialog = com.sumeshnandha.pdfstudio.desktop.LegalDialogType.ABOUT },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("About SumitPDF") }
+
+                            Text(
+                                text = com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.COPYRIGHT_LINE,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
             }
         }
+    }
+
+    state.activeLegalDialog?.let { dlg ->
+        val body = when (dlg) {
+            com.sumeshnandha.pdfstudio.desktop.LegalDialogType.ABOUT -> com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.ABOUT_TEXT
+            com.sumeshnandha.pdfstudio.desktop.LegalDialogType.PRIVACY -> com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.PRIVACY_POLICY
+            com.sumeshnandha.pdfstudio.desktop.LegalDialogType.TERMS -> com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.TERMS_AND_CONDITIONS
+            com.sumeshnandha.pdfstudio.desktop.LegalDialogType.LICENSES -> com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.OPEN_SOURCE_LICENSES
+        }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { state.activeLegalDialog = null },
+            title = { Text(dlg.title) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(body, style = MaterialTheme.typography.bodyMedium)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { state.activeLegalDialog = null }) {
+                    Text("Close")
+                }
+            }
+        )
     }
 }
 
