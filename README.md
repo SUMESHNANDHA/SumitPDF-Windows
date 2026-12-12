@@ -19,18 +19,18 @@ Mainstream PDF editors often lock routine tasks—such as merging, compressing t
 
 ## Download & Install (Windows x64)
 
-Download directly from [**GitHub Releases (v1.0.0)**](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/latest):
+Download directly from [**GitHub Releases (v1.1.0)**](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/latest):
 
 | Package | Download Link | Best For | Details |
 | :--- | :--- | :--- | :--- |
-| **Windows Installer (`.exe`)** | [SumitPDF-Setup-1.0.0-x64.exe](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.0.0/SumitPDF-Setup-1.0.0-x64.exe) | Most users (**Recommended**) | Inno Setup installer; supports non-admin per-user or system-wide install, `.pdf` file association, and *"Open with SumitPDF"* context menu. |
-| **Enterprise MSI (`.msi`)** | [SumitPDF-1.0.0.msi](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.0.0/SumitPDF-1.0.0.msi) | IT / Managed deployment | Standard Windows Installer `.msi` package. |
-| **Portable Edition (`.zip`)** | [SumitPDF-Portable-1.0.0-x64.zip](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.0.0/SumitPDF-Portable-1.0.0-x64.zip) | USB / Zero-install use | Extract and run `SumitPDF.exe`. Includes `portable.txt` so caches, OCR packs, and settings stay in `.\data\`. |
-| **SHA-256 Checksums** | [SHA256SUMS.txt](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.0.0/SHA256SUMS.txt) | Integrity verification | Official SHA-256 hashes for all release packages. |
+| **Windows Installer (`.exe`)** | [SumitPDF-Setup-1.1.0-x64.exe](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.1.0/SumitPDF-Setup-1.1.0-x64.exe) | Most users (**Recommended**) | Inno Setup installer; supports non-admin per-user or system-wide install, `.pdf` file association, and *"Open with SumitPDF"* context menu. |
+| **Enterprise MSI (`.msi`)** | [SumitPDF-1.1.0.msi](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.1.0/SumitPDF-1.1.0.msi) | IT / Managed deployment | Standard Windows Installer `.msi` package. |
+| **Portable Edition (`.zip`)** | [SumitPDF-Portable-1.1.0-x64.zip](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.1.0/SumitPDF-Portable-1.1.0-x64.zip) | USB / Zero-install use | Extract and run `SumitPDF.exe`. Includes `portable.txt` so caches, OCR packs, and settings stay in `.\data\`. |
+| **SHA-256 Checksums** | [SHA256SUMS.txt](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.1.0/SHA256SUMS.txt) | Integrity verification | Official SHA-256 hashes for all release packages. |
 
 To verify a downloaded file in PowerShell:
 ```powershell
-Get-FileHash .\SumitPDF-Setup-1.0.0-x64.exe -Algorithm SHA256
+Get-FileHash .\SumitPDF-Setup-1.1.0-x64.exe -Algorithm SHA256
 ```
 
 ---
@@ -39,13 +39,13 @@ Get-FileHash .\SumitPDF-Setup-1.0.0-x64.exe -Algorithm SHA256
 
 - **Tabbed Ribbon & 3-Pane Desktop Workstation:**
   - **Home / Tools Dashboard:** Wide visual grid of all tools + Recent Documents.
-  - **Left Document Rail (`240.dp`):** Page thumbnails, hierarchical `PDDocumentOutline` Table of Contents, and Bookmarks.
-  - **Center Multi-Tab Canvas:** Browser-style document tabs, `Ctrl + Scroll` smooth zoom, drag-to-pan, 2-page Book Spread, Night reading filter, password unlock, and OS `.pdf` drag-and-drop.
+  - **Left Document Rail (`240.dp`):** Page thumbnails, TOC Bookmarks Editor, **PDF Layers (OCG)** toggle panel, and **Embedded Attachments** extractor.
+  - **Center Multi-Tab Canvas:** Browser-style tabs, **2-File Side-by-Side Split View**, **Text Reflow Reader View**, **Full-Screen Presentation (`F11`)**, **Read Out Loud (TTS)**, `Ctrl + Scroll` zoom, drag-to-pan, 2-page Book Spread, Night filter, password unlock, and OS `.pdf` drag-and-drop.
   - **Contextual Right Inspector:** Inline tool options, `Find` (`Ctrl+F`) search results, Document Properties, and Settings.
-- **Combine & Organize:** Merge PDFs, Split/Extract ranges, Burst to folder, Delete pages, Crop & Auto-Trim white margins, Watermarks, Page Numbers, and Bates Numbering.
-- **Edit, Comment & Forms:** Add Text overlays, Highlight, Stamps, Shapes (Rectangle/Arrow), Sticky Notes, True Rasterized Redaction, and AcroForm filling + Form Field Designer.
-- **Convert & OCR:** Multi-script Searchable OCR (**Tess4J** + `tessdata_fast` + `Bidi` RTL), Export to `.docx`, `.xlsx`, `.csv` (table clustering), `.epub`, `.md`, `.txt`, `.rtf`, `.png`/`.jpg`, plus Photos to PDF and Markdown/Paper Templates.
-- **Protect, Optimize & Batch:** Vector-safe Target-Size Compression (`< 500 KB` to `< 5 MB`), AES-256 Lock/Unlock, Metadata Stripper, PDF/A archival, PDF Repair, Visual + Text Compare PDFs, QR Code Studio, and Batch Folder Wizard.
+- **Combine & Organize:** **Visual Thumbnail Page Grid** (multi-select, move, rotate, duplicate, insert blank/external PDF), Merge PDFs, Split by range, Burst, Page Count, Max File Size, or Bookmarks, Crop & Auto-Trim, Normalize A4, Flatten Forms/Annotations, Watermarks, 3-Zone Headers/Footers, Page Numbers, and Bates Numbering.
+- **Edit, Comment, Measure & Forms:** Text overlays, Highlight, Underline, Strikethrough, Squiggly, Freehand Pencil, Eraser, Stamps & Dynamic Date Stamps, **Signature Image Vault**, Shapes (Rectangle, Oval, Arrow, Callout, Polygon, Cloud), Sticky Notes, **Calibrated Distance / Perimeter / Area Measurement**, Comment Manager (filter/sort/CSV), True Rasterized Redaction, and **AcroForm Designer** (Text, Checkbox, Radio, Dropdown, ListBox, Signature + CSV/XFDF import & export).
+- **Convert & OCR:** Multi-script Searchable OCR (**Tess4J** + `tessdata_fast` + `Bidi` RTL), Export to `.html`, `.xml`, `.docx`, `.xlsx`, `.csv` (table clustering), `.epub`, `.md`, `.txt`, `.rtf`, `.png`/`.jpg`, plus **Office/HTML/Clipboard → PDF**, Photos to PDF, and Markdown/Paper Templates.
+- **Protect, Optimize, Batch & Macros:** Vector-safe Target-Size Compression (`< 500 KB` to `< 5 MB`), Unused Object Purge, AES-256 Lock/Unlock with granular permissions, **X.509 `.pfx`/`.p12` Cryptographic Digital Signatures**, Full Document Sanitization, PDF/A archival & **PDF/A-1b Validation**, PDF Repair, Visual + Text Compare PDFs, QR Code Studio, **Batch Folder Wizard** (Compress, Clean, Export, Bates, OCR, Watermark, Encrypt), and **Macro Action Chains**.
 - **Security & Privacy:** Optional **Windows Hello** startup lock, zero telemetry, and local-only processing.
 
 ---
@@ -100,6 +100,7 @@ All third-party libraries used in SumitPDF for Windows are permissively licensed
 - **Tess4J & Tesseract OCR** (`net.sourceforge.tess4j:tess4j`) — Apache-2.0
 - **Kotlin & Compose Multiplatform Desktop** — Apache-2.0
 - **ZXing Core** (`com.google.zxing:core`) — Apache-2.0
+- **Bouncy Castle PKIX/CMS** (`org.bouncycastle:bcpkix-jdk18on`) — MIT
 
 ---
 
