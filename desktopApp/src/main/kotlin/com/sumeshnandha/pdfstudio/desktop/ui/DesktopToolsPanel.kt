@@ -666,6 +666,41 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Repair Damaged PDF") }
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        saveFile("Save Optimized PDF", "${src.nameWithoutExtension}_purged.pdf")?.let { out ->
+                            state.runToolJob("Purge Unused Objects", openOutputOnSuccess = out) {
+                                state.highDemandEngine.optimizePurgeUnusedObjects(src, out)
+                                    .map { saved -> "Purged unused objects (saved ${saved / 1024} KB)" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Purge Unused Objects") }
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        state.runToolJob("Validate PDF/A-1b") {
+                            state.highDemandEngine.validatePdfA1b(src).map { rep ->
+                                state.lastPdfAReport = rep
+                                if (rep.isCompliant) "PDF/A Compliant!" else "PDF/A: ${rep.issues.size} issue(s) found"
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Validate PDF/A-1b Compliance") }
+            state.lastPdfAReport?.let { rep ->
+                Text(
+                    if (rep.isCompliant) "✓ PDF/A-1b Compliant" else "Issues: ${rep.issues.joinToString("; ")}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (rep.isCompliant) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                )
+            }
         }
 
         DesktopToolId.SIGN_MARKUP_REDACT -> {
@@ -851,6 +886,80 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Export Form Data (.csv)") }
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        saveFile("Save Form with Radio Group", "${src.nameWithoutExtension}_radio.pdf")?.let { out ->
+                            val p = state.activeDoc?.currentPage ?: 0
+                            state.runToolJob("Add Radio Group", openOutputOnSuccess = out) {
+                                state.highDemandEngine.addRadioGroupField(src, out, p, "choice_${System.currentTimeMillis() % 1000}", listOf("Yes", "No"), PlatformRect(0.1f, 0.35f, 0.14f, 0.39f))
+                                    .map { "Added radio group -> ${out.name}" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("+ Add Radio Group") }
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        saveFile("Save Form with ListBox", "${src.nameWithoutExtension}_list.pdf")?.let { out ->
+                            val p = state.activeDoc?.currentPage ?: 0
+                            state.runToolJob("Add ListBox", openOutputOnSuccess = out) {
+                                state.highDemandEngine.addListBoxField(src, out, p, "list_${System.currentTimeMillis() % 1000}", listOf("Option A", "Option B", "Option C"), PlatformRect(0.1f, 0.45f, 0.35f, 0.58f))
+                                    .map { "Added ListBox -> ${out.name}" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("+ Add ListBox Field") }
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        saveFile("Save Form with Signature Field", "${src.nameWithoutExtension}_sigfield.pdf")?.let { out ->
+                            val p = state.activeDoc?.currentPage ?: 0
+                            state.runToolJob("Add Signature Field", openOutputOnSuccess = out) {
+                                state.highDemandEngine.addSignatureFormField(src, out, p, "sig_${System.currentTimeMillis() % 1000}", PlatformRect(0.1f, 0.65f, 0.42f, 0.75f))
+                                    .map { "Added Signature Field -> ${out.name}" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("+ Add Signature Field") }
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        saveFile("Export XFDF", "${src.nameWithoutExtension}.xfdf")?.let { out ->
+                            state.runToolJob("Export XFDF") {
+                                state.highDemandEngine.exportFormDataXfdf(src, out).map { n -> "Exported $n fields -> ${out.name}" }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Export Form Data (.xfdf)") }
+            OutlinedButton(
+                onClick = {
+                    activeFile?.let { src ->
+                        val xfdf = pickFile("Import XFDF Data", "xfdf")
+                        if (xfdf != null) {
+                            saveFile("Save Imported Form PDF", "${src.nameWithoutExtension}_xfdf.pdf")?.let { out ->
+                                state.runToolJob("Import XFDF", openOutputOnSuccess = out) {
+                                    state.highDemandEngine.importFormDataXfdf(src, xfdf, out).map { n -> "Imported $n fields -> ${out.name}" }
+                                }
+                            }
+                        }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Import Form Data (.xfdf)") }
         }
 
         DesktopToolId.X509_SIGN -> {
@@ -881,7 +990,23 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
         }
 
         DesktopToolId.COMMENTS_MANAGER -> {
-            Text("Comments (${state.activeComments.size}):", style = MaterialTheme.typography.labelMedium)
+            var filterType by remember { mutableStateOf("All") }
+            var sortByType by remember { mutableStateOf(false) }
+            val filtered = state.activeComments
+                .filter { filterType == "All" || it.type.contains(filterType, ignoreCase = true) }
+                .let { list -> if (sortByType) list.sortedBy { it.type } else list.sortedBy { it.pageIndex } }
+
+            Text("Comments (${filtered.size} / ${state.activeComments.size}):", style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf("All", "Text", "Highlight").forEach { f ->
+                    OutlinedButton(onClick = { filterType = f }, modifier = Modifier.weight(1f)) {
+                        Text(if (filterType == f) "✓$f" else f)
+                    }
+                }
+            }
+            OutlinedButton(onClick = { sortByType = !sortByType }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (sortByType) "Sort: By Type" else "Sort: By Page")
+            }
             OutlinedButton(
                 onClick = {
                     activeFile?.let { src ->
@@ -895,7 +1020,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Export Comments (.csv)") }
-            state.activeComments.forEach { c ->
+            filtered.forEach { c ->
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     shape = RoundedCornerShape(8.dp),
@@ -907,6 +1032,38 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                     }
                 }
             }
+        }
+
+        DesktopToolId.OFFICE_TO_PDF -> {
+            Text(
+                "Convert .docx, .xlsx, .pptx, .html, .csv, .md, or .txt to PDF offline:",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(
+                onClick = {
+                    val src = pickFile("Pick Office/HTML/Text File", "docx", "xlsx", "pptx", "html", "htm", "csv", "md", "txt")
+                    if (src != null) {
+                        saveFile("Save Converted PDF", "${src.nameWithoutExtension}.pdf")?.let { out ->
+                            state.runToolJob("Convert ${src.name} -> PDF", openOutputOnSuccess = out) {
+                                state.docToPdfConverter.convertFileToPdf(src, out).map { pages -> "Converted $pages-page PDF -> ${out.name}" }
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Pick Office / HTML File -> PDF") }
+
+            OutlinedButton(
+                onClick = {
+                    saveFile("Save Clipboard PDF", "clipboard_capture.pdf")?.let { out ->
+                        state.runToolJob("Clipboard -> PDF", openOutputOnSuccess = out) {
+                            state.docToPdfConverter.convertClipboardToPdf(out)
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Clipboard (Text / Image) -> PDF") }
         }
 
         DesktopToolId.MACRO_CHAINS -> {

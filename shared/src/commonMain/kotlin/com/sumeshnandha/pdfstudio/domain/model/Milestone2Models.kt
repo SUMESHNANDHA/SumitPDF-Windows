@@ -106,7 +106,9 @@ enum class ShapeKind {
     ARROW,
     LINE,
     OVAL,
-    CALLOUT
+    CALLOUT,
+    POLYGON,
+    CLOUD
 }
 
 data class NormalizedPoint(val x: Float, val y: Float)
@@ -154,7 +156,8 @@ data class PdfShapeAnnotation(
     val endX: Float,
     val endY: Float,
     val colorArgb: Long = 0xFFBE123C,
-    val strokeWidthPt: Float = 2.5f
+    val strokeWidthPt: Float = 2.5f,
+    val vertices: List<NormalizedPoint> = emptyList()
 )
 
 data class PdfStickyNote(
@@ -278,6 +281,12 @@ data class MacroChain(
     val watermarkText: String = "CONFIDENTIAL",
     val batesPrefix: String = "DOC-",
     val password: String = ""
+)
+
+data class PdfAValidationReport(
+    val isCompliant: Boolean,
+    val checksPassed: List<String>,
+    val issues: List<String>
 )
 
 data class BatchJobResult(

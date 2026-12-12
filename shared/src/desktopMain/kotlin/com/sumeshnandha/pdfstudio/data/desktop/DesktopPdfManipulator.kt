@@ -1071,6 +1071,32 @@ class DesktopPdfManipulator {
                                     cs.lineTo((ex - head * cos(angle + 0.5)).toFloat(), (ey - head * sin(angle + 0.5)).toFloat())
                                     cs.stroke()
                                 }
+                                ShapeKind.POLYGON -> {
+                                    val pts = shape.vertices
+                                    if (pts.size >= 3) {
+                                        cs.moveTo(box.lowerLeftX + box.width * pts.first().x, box.lowerLeftY + box.height * (1f - pts.first().y))
+                                        pts.drop(1).forEach { p ->
+                                            cs.lineTo(box.lowerLeftX + box.width * p.x, box.lowerLeftY + box.height * (1f - p.y))
+                                        }
+                                        cs.closeAndStroke()
+                                    }
+                                }
+                                ShapeKind.CLOUD -> {
+                                    val rx = minOf(sx, ex)
+                                    val ry = minOf(sy, ey)
+                                    val rw = kotlin.math.abs(ex - sx).coerceAtLeast(24f)
+                                    val rh = kotlin.math.abs(ey - sy).coerceAtLeast(24f)
+                                    val steps = 6
+                                    for (k in 0 until steps) {
+                                        val cx = rx + (rw / steps) * (k + 0.5f)
+                                        cs.moveTo(cx - rw / (steps * 2f), ry + rh)
+                                        cs.curveTo(cx - 2f, ry + rh + 8f, cx + 2f, ry + rh + 8f, cx + rw / (steps * 2f), ry + rh)
+                                        cs.moveTo(cx - rw / (steps * 2f), ry)
+                                        cs.curveTo(cx - 2f, ry - 8f, cx + 2f, ry - 8f, cx + rw / (steps * 2f), ry)
+                                    }
+                                    cs.addRect(rx, ry, rw, rh)
+                                    cs.stroke()
+                                }
                             }
                         }
 

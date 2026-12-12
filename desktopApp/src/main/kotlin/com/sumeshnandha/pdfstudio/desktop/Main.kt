@@ -35,6 +35,7 @@ import com.sumeshnandha.pdfstudio.desktop.ui.HomeToolsDashboard
 import com.sumeshnandha.pdfstudio.desktop.ui.LeftDocumentRail
 import com.sumeshnandha.pdfstudio.desktop.ui.RightInspectorPanel
 import com.sumeshnandha.pdfstudio.desktop.ui.TabStripBar
+import com.sumeshnandha.pdfstudio.desktop.ui.VisualPageOrganizerView
 import com.sumeshnandha.pdfstudio.ui.theme.PdfStudioTheme
 import java.awt.FileDialog
 import java.awt.datatransfer.DataFlavor
@@ -191,6 +192,11 @@ fun main(args: Array<String>) = application {
                                 onOpenFileClick = {
                                     pickPdfFile(window)?.let { workspaceState.openFile(it) }
                                 },
+                                modifier = androidx.compose.ui.Modifier.weight(1f)
+                            )
+                        } else if (workspaceState.isVisualPageGridOpen) {
+                            VisualPageOrganizerView(
+                                state = workspaceState,
                                 modifier = androidx.compose.ui.Modifier.weight(1f)
                             )
                         } else {

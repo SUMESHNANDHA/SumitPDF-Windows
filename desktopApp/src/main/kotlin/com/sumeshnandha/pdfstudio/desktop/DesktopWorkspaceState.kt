@@ -7,6 +7,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import com.sumeshnandha.pdfstudio.data.desktop.DesktopBatchRunner
 import com.sumeshnandha.pdfstudio.data.desktop.DesktopCompressionAndCompare
+import com.sumeshnandha.pdfstudio.data.desktop.DesktopDocToPdfConverter
+import com.sumeshnandha.pdfstudio.data.desktop.DesktopHighDemandEngine
 import com.sumeshnandha.pdfstudio.data.desktop.DesktopIndexedCache
 import com.sumeshnandha.pdfstudio.data.desktop.DesktopOcrEngine
 import com.sumeshnandha.pdfstudio.data.desktop.DesktopOcrLanguageManager
@@ -44,6 +46,7 @@ import com.sumeshnandha.pdfstudio.domain.model.PageNumberOptions
 import com.sumeshnandha.pdfstudio.domain.model.PaperLineSpacingMm
 import com.sumeshnandha.pdfstudio.domain.model.PaperTemplateType
 import com.sumeshnandha.pdfstudio.domain.model.PaperTint
+import com.sumeshnandha.pdfstudio.domain.model.PdfAValidationReport
 import com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem
 import com.sumeshnandha.pdfstudio.domain.model.PdfAttachmentItem
 import com.sumeshnandha.pdfstudio.domain.model.PdfCommentSummaryItem
@@ -83,6 +86,7 @@ enum class DesktopToolId {
     FORMS_DESIGNER,
     COMMENTS_MANAGER,
     EXTRACT_CONVERT,
+    OFFICE_TO_PDF,
     CREATE_PDF,
     IMAGES_TO_PDF,
     PDF_TO_IMAGES,
@@ -106,10 +110,15 @@ enum class CanvasOverlayMode {
     SHAPE_ARROW,
     SHAPE_OVAL,
     SHAPE_CALLOUT,
+    SHAPE_POLYGON,
+    SHAPE_CLOUD,
     INK_PENCIL,
+    INK_ERASER,
     STICKY_NOTE,
     REDACT_BOX,
     MEASURE_DISTANCE,
+    MEASURE_PERIMETER,
+    MEASURE_AREA,
     FORM_FIELD
 }
 
@@ -176,6 +185,12 @@ class DesktopWorkspaceState(
     val signatureVault = DesktopSignatureVault(indexedCache)
     val ttsPlayer = DesktopTtsPlayer()
     val waveCEngine = DesktopWaveCEngine(manipulator, compressionAndCompare)
+    val docToPdfConverter = DesktopDocToPdfConverter(manipulator)
+    val highDemandEngine = DesktopHighDemandEngine(manipulator)
+
+    var lastPdfAReport by mutableStateOf<PdfAValidationReport?>(null)
+    var isVisualPageGridOpen by mutableStateOf(false)
+    var activePolygonPoints by mutableStateOf<List<NormalizedPoint>>(emptyList())
 
     var activeLayers by mutableStateOf<List<PdfLayerItem>>(emptyList())
     var activeAttachments by mutableStateOf<List<PdfAttachmentItem>>(emptyList())
@@ -850,10 +865,11 @@ class DesktopWorkspaceState(
                     statusMessage = "Import a signature image in the Signature Vault first."
                 }
             }
-            CanvasOverlayMode.SHAPE_RECT, CanvasOverlayMode.SHAPE_OVAL, CanvasOverlayMode.SHAPE_CALLOUT -> {
+            CanvasOverlayMode.SHAPE_RECT, CanvasOverlayMode.SHAPE_OVAL, CanvasOverlayMode.SHAPE_CALLOUT, CanvasOverlayMode.SHAPE_CLOUD -> {
                 val kind = when (overlayMode) {
                     CanvasOverlayMode.SHAPE_OVAL -> ShapeKind.OVAL
                     CanvasOverlayMode.SHAPE_CALLOUT -> ShapeKind.CALLOUT
+                    CanvasOverlayMode.SHAPE_CLOUD -> ShapeKind.CLOUD
                     else -> ShapeKind.RECTANGLE
                 }
                 pendingShapes = pendingShapes + PdfShapeAnnotation(
@@ -865,6 +881,17 @@ class DesktopWorkspaceState(
                     endX = (normX + 0.18f).coerceAtMost(0.95f),
                     endY = (normY + 0.10f).coerceAtMost(0.95f)
                 )
+            }
+            CanvasOverlayMode.SHAPE_POLYGON, CanvasOverlayMode.MEASURE_PERIMETER, CanvasOverlayMode.MEASURE_AREA -> {
+                activePolygonPoints = activePolygonPoints + NormalizedPoint(normX, normY)
+                if (activePolygonPoints.size >= 3) {
+                    statusMessage = "${activePolygonPoints.size} points placed — click 'Finish Shape/Measure' in inspector."
+                } else {
+                    statusMessage = "Placed point ${activePolygonPoints.size} (need 3+ points)."
+                }
+            }
+            CanvasOverlayMode.INK_ERASER -> {
+                eraseNear(normX, normY)
             }
             CanvasOverlayMode.INK_PENCIL -> Unit
             CanvasOverlayMode.MEASURE_DISTANCE -> {
@@ -943,6 +970,79 @@ class DesktopWorkspaceState(
                 overlayMode = CanvasOverlayMode.NONE
             }
         }
+    }
+
+    fun finishPolygonOrArea() {
+        val doc = activeDoc ?: return
+        val pts = activePolygonPoints
+        if (pts.size < 3) {
+            statusMessage = "Place at least 3 points first."
+            return
+        }
+        val page = doc.currentPage
+        if (overlayMode == CanvasOverlayMode.SHAPE_POLYGON) {
+            pendingShapes = pendingShapes + PdfShapeAnnotation(
+                id = "poly_${System.currentTimeMillis()}",
+                pageIndex = page,
+                kind = ShapeKind.POLYGON,
+                startX = pts.first().x,
+                startY = pts.first().y,
+                endX = pts.last().x,
+                endY = pts.last().y,
+                vertices = pts
+            )
+            statusMessage = "Added ${pts.size}-vertex polygon."
+        } else {
+            var perim = 0.0
+            var area = 0.0
+            for (i in pts.indices) {
+                val a = pts[i]
+                val b = pts[(i + 1) % pts.size]
+                val dx = (b.x - a.x) * 8.5 * measureScalePerInch
+                val dy = (b.y - a.y) * 11.0 * measureScalePerInch
+                perim += kotlin.math.sqrt(dx * dx + dy * dy)
+                val ax = a.x * 8.5 * measureScalePerInch
+                val ay = a.y * 11.0 * measureScalePerInch
+                val bx = b.x * 8.5 * measureScalePerInch
+                val by = b.y * 11.0 * measureScalePerInch
+                area += (ax * by - bx * ay)
+                pendingMeasurements = pendingMeasurements + MeasurementSegment(
+                    id = "seg_${System.currentTimeMillis()}_$i",
+                    pageIndex = page,
+                    startX = a.x,
+                    startY = a.y,
+                    endX = b.x,
+                    endY = b.y,
+                    label = ""
+                )
+            }
+            val absArea = kotlin.math.abs(area) * 0.5
+            statusMessage = "Perimeter: ${"%.2f".format(perim)} $measureUnit • Area: ${"%.2f".format(absArea)} sq $measureUnit"
+        }
+        activePolygonPoints = emptyList()
+    }
+
+    fun eraseNear(nx: Float, ny: Float) {
+        val page = activeDoc?.currentPage ?: return
+        val tol = 0.05f
+        pendingInkStrokes = pendingInkStrokes.filterNot { st ->
+            st.pageIndex == page && st.points.any { kotlin.math.abs(it.x - nx) < tol && kotlin.math.abs(it.y - ny) < tol }
+        }
+        pendingShapes = pendingShapes.filterNot { s ->
+            s.pageIndex == page && kotlin.math.abs(s.startX - nx) < 0.12f && kotlin.math.abs(s.startY - ny) < 0.12f
+        }
+        pendingMarkups = pendingMarkups.filterNot { m ->
+            m.pageIndex == page && nx in (m.normalizedX - tol)..(m.normalizedX + m.normalizedWidth + tol) &&
+                ny in (m.normalizedY - tol)..(m.normalizedY + m.normalizedHeight + tol)
+        }
+        pendingTextEdits = pendingTextEdits.filterNot { t ->
+            t.pageIndex == page && nx in (t.normalizedX - tol)..(t.normalizedX + t.normalizedWidth + tol) &&
+                ny in (t.normalizedY - tol)..(t.normalizedY + t.normalizedHeight + tol)
+        }
+        pendingStickyNotes = pendingStickyNotes.filterNot { n ->
+            n.pageIndex == page && kotlin.math.abs(n.normalizedX - nx) < tol && kotlin.math.abs(n.normalizedY - ny) < tol
+        }
+        statusMessage = "Erased matching markups near click."
     }
 
     fun clearPendingOverlays() {

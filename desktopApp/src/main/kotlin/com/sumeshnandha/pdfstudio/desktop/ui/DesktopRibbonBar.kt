@@ -30,8 +30,10 @@ import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Comment
 import androidx.compose.material.icons.rounded.Compress
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -56,6 +58,7 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MergeType
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Pentagon
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Print
@@ -66,6 +69,7 @@ import androidx.compose.material.icons.rounded.Rectangle
 import androidx.compose.material.icons.rounded.SaveAs
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.SquareFoot
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.TextFields
@@ -336,6 +340,13 @@ fun DesktopRibbonBar(
                             state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT)
                         }
                         RibbonToolButton(
+                            Icons.Rounded.CleaningServices,
+                            "Eraser",
+                            palette.slateNeutral,
+                            hasDoc,
+                            active = state.overlayMode == CanvasOverlayMode.INK_ERASER
+                        ) { state.overlayMode = CanvasOverlayMode.INK_ERASER }
+                        RibbonToolButton(
                             Icons.Rounded.Verified,
                             "Stamp / Sign",
                             palette.signCoral,
@@ -377,6 +388,20 @@ fun DesktopRibbonBar(
                             state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT)
                         }
                         RibbonToolButton(
+                            Icons.Rounded.Pentagon,
+                            "Polygon",
+                            palette.combineArrange,
+                            hasDoc,
+                            active = state.overlayMode == CanvasOverlayMode.SHAPE_POLYGON
+                        ) { state.overlayMode = CanvasOverlayMode.SHAPE_POLYGON }
+                        RibbonToolButton(
+                            Icons.Rounded.Cloud,
+                            "Cloud",
+                            palette.combineArrange,
+                            hasDoc,
+                            active = state.overlayMode == CanvasOverlayMode.SHAPE_CLOUD
+                        ) { state.overlayMode = CanvasOverlayMode.SHAPE_CLOUD }
+                        RibbonToolButton(
                             Icons.AutoMirrored.Rounded.StickyNote2,
                             "Sticky Note",
                             palette.scanCreate,
@@ -399,11 +424,26 @@ fun DesktopRibbonBar(
                         RibbonDivider(borderColor)
                         RibbonToolButton(
                             Icons.Rounded.Straighten,
-                            "Measure",
+                            "Distance",
                             palette.combineArrange,
                             hasDoc,
                             active = state.overlayMode == CanvasOverlayMode.MEASURE_DISTANCE
                         ) { state.overlayMode = CanvasOverlayMode.MEASURE_DISTANCE }
+                        RibbonToolButton(
+                            Icons.Rounded.SquareFoot,
+                            "Area/Perim",
+                            palette.combineArrange,
+                            hasDoc,
+                            active = state.overlayMode == CanvasOverlayMode.MEASURE_AREA
+                        ) { state.overlayMode = CanvasOverlayMode.MEASURE_AREA }
+                        if (state.activePolygonPoints.size >= 3) {
+                            RibbonToolButton(
+                                Icons.Rounded.CheckCircle,
+                                "Finish Poly",
+                                palette.shrinkProtect,
+                                hasDoc
+                            ) { state.finishPolygonOrArea() }
+                        }
                         RibbonToolButton(Icons.Rounded.Comment, "Comments", palette.scanCreate, hasDoc) {
                             state.refreshComments()
                             state.openToolInInspector(DesktopToolId.COMMENTS_MANAGER)
@@ -427,9 +467,15 @@ fun DesktopRibbonBar(
                     }
 
                     RibbonTab.ORGANIZE -> {
-                        RibbonToolButton(Icons.Rounded.GridView, "Page Grid", palette.combineArrange, hasDoc) {
+                        RibbonToolButton(
+                            Icons.Rounded.GridView,
+                            "Page Grid",
+                            palette.combineArrange,
+                            hasDoc,
+                            active = state.isVisualPageGridOpen
+                        ) {
                             state.initOrganizerPages()
-                            state.openToolInInspector(DesktopToolId.PAGE_ORGANIZER)
+                            state.isVisualPageGridOpen = !state.isVisualPageGridOpen
                         }
                         RibbonToolButton(Icons.Rounded.MergeType, "Combine PDFs", palette.combineArrange, true) {
                             state.openToolInInspector(DesktopToolId.MERGE)
@@ -467,6 +513,9 @@ fun DesktopRibbonBar(
                             state.openToolInInspector(DesktopToolId.PDF_TO_IMAGES)
                         }
                         RibbonDivider(borderColor)
+                        RibbonToolButton(Icons.Rounded.ContentPaste, "Office/Clip->PDF", palette.scanCreate, true) {
+                            state.openToolInInspector(DesktopToolId.OFFICE_TO_PDF)
+                        }
                         RibbonToolButton(Icons.Rounded.PhotoLibrary, "Photos to PDF", palette.scanCreate, true) {
                             state.openToolInInspector(DesktopToolId.IMAGES_TO_PDF)
                         }

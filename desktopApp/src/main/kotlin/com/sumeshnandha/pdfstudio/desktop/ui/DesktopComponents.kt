@@ -853,11 +853,46 @@ fun CenterPdfCanvas(
                                                     size = androidx.compose.ui.geometry.Size(kotlin.math.abs(ex - sx), kotlin.math.abs(ey - sy)),
                                                     style = Stroke(width = 2.5f)
                                                 )
+                                                ShapeKind.POLYGON -> {
+                                                    val pts = s.vertices
+                                                    for (k in pts.indices) {
+                                                        val a = pts[k]
+                                                        val b = pts[(k + 1) % pts.size]
+                                                        drawLine(
+                                                            color = Color(0xFFBE123C),
+                                                            start = Offset(a.x * size.width, a.y * size.height),
+                                                            end = Offset(b.x * size.width, b.y * size.height),
+                                                            strokeWidth = 2.5f
+                                                        )
+                                                    }
+                                                }
+                                                ShapeKind.CLOUD -> drawRect(
+                                                    color = Color(0xFF4338CA),
+                                                    topLeft = Offset(minOf(sx, ex), minOf(sy, ey)),
+                                                    size = androidx.compose.ui.geometry.Size(kotlin.math.abs(ex - sx), kotlin.math.abs(ey - sy)),
+                                                    style = Stroke(width = 2.5f)
+                                                )
                                                 else -> drawLine(
                                                     color = Color(0xFFBE123C),
                                                     start = Offset(sx, sy),
                                                     end = Offset(ex, ey),
                                                     strokeWidth = 2.5f
+                                                )
+                                            }
+                                        }
+                                        state.activePolygonPoints.forEachIndexed { idx, pt ->
+                                            drawCircle(
+                                                color = Color(0xFF0D9488),
+                                                radius = 5f,
+                                                center = Offset(pt.x * size.width, pt.y * size.height)
+                                            )
+                                            if (idx > 0) {
+                                                val prev = state.activePolygonPoints[idx - 1]
+                                                drawLine(
+                                                    color = Color(0xFF0D9488),
+                                                    start = Offset(prev.x * size.width, prev.y * size.height),
+                                                    end = Offset(pt.x * size.width, pt.y * size.height),
+                                                    strokeWidth = 2f
                                                 )
                                             }
                                         }
