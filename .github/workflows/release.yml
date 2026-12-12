@@ -44,8 +44,8 @@ jobs:
       - name: Run unit tests
         run: .\gradlew.bat :shared:desktopTest --console=plain
 
-      - name: Build x64 distributable app-image
-        run: .\gradlew.bat :desktopApp:createDistributable -PappVersion=${{ env.APP_VERSION }} --console=plain
+      - name: Build x64 distributable and MSI
+        run: .\gradlew.bat :desktopApp:createDistributable :desktopApp:packageMsi "-PappVersion=${{ env.APP_VERSION }}" --console=plain
 
       # -----------------------------------------------------------------------
       # SignPath Foundation (First-party executable signing before packaging)
@@ -103,8 +103,10 @@ jobs:
       - name: Generate SHA256SUMS.txt
         shell: pwsh
         run: |
+          Copy-Item "desktopApp\build\compose\binaries\main\msi\SumitPDF-${{ env.APP_VERSION }}.msi" "dist\SumitPDF-${{ env.APP_VERSION }}.msi" -Force
           $artifacts = @(
             Get-Item "dist\SumitPDF-Setup-${{ env.APP_VERSION }}-x64.exe"
+            Get-Item "dist\SumitPDF-${{ env.APP_VERSION }}.msi"
             Get-Item "dist\SumitPDF-Portable-${{ env.APP_VERSION }}-x64.zip"
           )
           $lines = foreach ($item in $artifacts) {
@@ -120,5 +122,6 @@ jobs:
           generate_release_notes: true
           files: |
             dist/SumitPDF-Setup-${{ env.APP_VERSION }}-x64.exe
+            dist/SumitPDF-${{ env.APP_VERSION }}.msi
             dist/SumitPDF-Portable-${{ env.APP_VERSION }}-x64.zip
             dist/SHA256SUMS.txt

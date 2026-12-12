@@ -1,19 +1,67 @@
 # SumitPDF for Windows
 
-**SumitPDF** is a fast, 100% offline-first desktop PDF workstation for Windows built with **Kotlin Multiplatform + Compose Multiplatform Desktop (JVM 17+)** and **Apache PDFBox**.
+[![Release](https://img.shields.io/github/v/release/SUMESHNANDHA/SumitPDF-Windows?style=flat-square&color=0D9488)](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64-0D9488?style=flat-square)](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+[![Privacy](https://img.shields.io/badge/privacy-100%25%20Offline-success?style=flat-square)](PRIVACY.md)
 
-## Key Features
-- **3-Pane Desktop Workstation:** Collapsible left document rail (thumbnails, hierarchical TOC, bookmarks), center multi-tab canvas (`Ctrl+Scroll` zoom, drag-to-pan, 2-page book spread, Night filter, OS drag-and-drop), and inline right inspector.
-- **All 25+ Tools Unlocked & Free:** Merge, Split/Extract, Burst, Crop & Auto-Trim, Watermark, Page Numbers, Bates Numbering, AES-256 Lock/Unlock, Metadata Strip, True Rasterized Redaction, PDF/A, Repair, Images <-> PDF, Rich Text & Paper Templates, Visual + Text Compare, QR Code Studio, and Batch Folder Processing.
-- **Foxit-Style Desktop Markups & Forms:** Inline Stamps, Text Overlays, Highlights, Shapes (Rectangles/Arrows), Sticky Notes, AcroForm filling, and Form Field creation.
-- **Offline Multi-Script OCR:** Tess4J + `tessdata_fast` with `Bidi` RTL reordering.
-- **Windows Hello App Lock:** Optional startup verification via Windows `UserConsentVerifier`.
+A fast, 100% offline-first desktop PDF workstation for Windows built with **Kotlin Multiplatform + Compose Multiplatform Desktop (JVM 17+)** and **Apache PDFBox**. Zero ads, zero subscriptions, zero cloud uploads.
+
+---
+
+## Download & Install
+
+Grab the latest release from [**GitHub Releases**](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/latest):
+
+| Package | Best For | Notes |
+| :--- | :--- | :--- |
+| **`SumitPDF-Setup-<Version>-x64.exe`** | Most Windows users (Recommended) | Inno Setup installer; supports per-user non-admin or system-wide install, `.pdf` file association, and *"Open with SumitPDF"* Explorer context menu. |
+| **`SumitPDF-<Version>.msi`** | Enterprise / IT deployment | Standard Windows Installer `.msi` package. |
+| **`SumitPDF-Portable-<Version>-x64.zip`** | USB / zero-install use | Extract and run `SumitPDF.exe`. Includes `portable.txt` so all caches, OCR packs, and preferences stay in `.\data\`. |
+
+Verify any download against **`SHA256SUMS.txt`** attached to the release:
+```powershell
+Get-FileHash .\SumitPDF-Setup-1.0.0-x64.exe -Algorithm SHA256
+```
+
+---
+
+## Features at a Glance
+
+- **Foxit-Style Tabbed Ribbon & 3-Pane Workstation:**
+  - **Home / Tools Dashboard:** Wide bento grid of all tools + Recent Documents.
+  - **Left Document Rail (`240.dp`):** Page thumbnails, hierarchical `PDDocumentOutline` Table of Contents, and Bookmarks.
+  - **Center Multi-Tab Canvas:** Browser-style tabs, `Ctrl + Scroll` smooth zoom, drag-to-pan, 2-page Book Spread, Night reading filter, password unlock, and OS `.pdf` drag-and-drop.
+  - **Contextual Right Inspector:** Inline tool options, `Find` (`Ctrl+F`) search results, Document Properties, and Settings.
+- **Combine & Organize:** Merge PDFs, Split/Extract ranges, Burst to folder, Delete pages, Crop & Auto-Trim white margins, Watermarks, Page Numbers, and Bates Numbering.
+- **Edit, Comment & Forms:** Add Text overlays, Highlight, Stamps, Shapes (Rectangle/Arrow), Sticky Notes, True Rasterized Redaction, and AcroForm filling + Form Field Designer.
+- **Convert & OCR:** Multi-script Searchable OCR (**Tess4J** + `tessdata_fast` + `Bidi` RTL), Export to `.docx`, `.xlsx`, `.csv` (table clustering), `.epub`, `.md`, `.txt`, `.rtf`, `.png`/`.jpg`, plus Photos to PDF and Markdown/Paper Templates.
+- **Protect, Optimize & Batch:** Vector-safe Target-Size Compression (`< 500 KB` to `< 5 MB`), AES-256 Lock/Unlock, Metadata Stripper, PDF/A archival, PDF Repair, Visual + Text Compare PDFs, QR Code Studio, and Batch Folder Wizard.
+- **Security & Privacy:** Optional **Windows Hello** startup lock, zero telemetry, and local-only processing.
+
+---
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+| :--- | :--- |
+| `Ctrl + O` | Open PDF |
+| `Ctrl + S` / `Ctrl + Shift + S` | Save / Save As |
+| `Ctrl + F` | Find text in PDF |
+| `Ctrl + P` | Print PDF |
+| `Ctrl + W` | Close active tab |
+| `Ctrl + Tab` / `Ctrl + Shift + Tab` | Switch tabs |
+| `Ctrl + Scroll` | Zoom in / out |
+| `PageUp` / `PageDown` | Previous / Next page |
+| `Delete` | Delete current page |
+
+---
 
 ## Build from Source
 
 ### Prerequisites
 - **JDK 17+** (64-bit)
-- **Inno Setup 6** (`iscc`) — optional, only needed to build the Windows `.exe` installer locally.
+- **Inno Setup 6** (`iscc`) — optional, only needed to build `SumitPDF-Setup-<Version>-x64.exe` locally.
 
 ### Commands
 ```powershell
@@ -23,20 +71,22 @@
 # Launch the desktop application
 .\gradlew.bat :desktopApp:run
 
-# Build the self-contained Windows app-image (distributable)
-.\gradlew.bat :desktopApp:createDistributable "-PappVersion=1.0.0"
+# Build the self-contained Windows app-image & MSI
+.\gradlew.bat :desktopApp:createDistributable :desktopApp:packageMsi "-PappVersion=1.0.0"
 
-# Package the Windows installer (outputs dist/SumitPDF-Setup-1.0.0-x64.exe)
+# Package the Inno Setup installer (outputs dist\SumitPDF-Setup-1.0.0-x64.exe)
 iscc /DAppVersion=1.0.0 installer\setup.iss
 ```
 
-### Portable Mode
-GitHub Releases also ship `SumitPDF-Portable-<Version>-x64.zip`. When `portable.txt` sits next to `SumitPDF.exe` (included in the portable ZIP), SumitPDF stores all caches, OCR packs, and preferences in a local `.\data\` folder instead of `%LOCALAPPDATA%\SumitPDF`.
+---
 
 ## Code Signing Policy
 Official Windows releases of SumitPDF are built exclusively from tagged source commits in this repository via **GitHub Actions** (`windows-latest`), never on developer workstations. Release binaries are submitted for free open-source Authenticode code signing via **SignPath Foundation**, with signing requests reviewed and approved by the project maintainer (**SUMESHNANDHA**).
 
-## Developer & Support
+---
+
+## Privacy, Developer & Support
+- **Privacy Policy:** [PRIVACY.md](PRIVACY.md) — 100% offline processing, zero ads, zero tracking.
 - **Developer:** Sumesh Nandha
 - **Support & Feedback:** `visioncrafters.global@gmail.com`
 - **Issues & Bug Reports:** [GitHub Issues](https://github.com/SUMESHNANDHA/SumitPDF-Windows/issues)
