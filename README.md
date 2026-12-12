@@ -15,7 +15,17 @@
 
 ---
 
-<!-- Add screenshots here once captured -->
+## Screenshots
+
+| Light Mode (Warm Archival Stone) | Dark Mode |
+| :---: | :---: |
+| <img src="docs/assets/workstation-light.jpg" alt="SumitPDF Light Mode" style="max-width: 100%; height: auto;" /> | <img src="docs/assets/workstation-dark.jpg" alt="SumitPDF Dark Mode" style="max-width: 100%; height: auto;" /> |
+
+<details>
+<summary>View AMOLED Black Mode</summary>
+<br />
+<img src="docs/assets/workstation-amoled.jpg" alt="SumitPDF AMOLED Black Mode" style="max-width: 100%; height: auto;" />
+</details>
 
 ## About SumitPDF
 
