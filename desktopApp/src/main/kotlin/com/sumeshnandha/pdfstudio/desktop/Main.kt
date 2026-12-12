@@ -15,6 +15,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.awt.ComposeWindow
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -53,10 +55,18 @@ fun main(args: Array<String>) = application {
         onDispose { workspaceState.disposeAll() }
     }
 
+    val windowIcon = remember {
+        runCatching {
+            val stream = Thread.currentThread().contextClassLoader.getResourceAsStream("sumitpdf.png")
+            stream?.use { javax.imageio.ImageIO.read(it)?.toComposeImageBitmap()?.let(::BitmapPainter) }
+        }.getOrNull()
+    }
+
     Window(
         onCloseRequest = ::exitApplication,
         state = windowState,
         title = "SumitPDF — Offline Workspace",
+        icon = windowIcon,
         onPreviewKeyEvent = { event ->
             if (event.type != KeyEventType.KeyDown) return@Window false
             when {

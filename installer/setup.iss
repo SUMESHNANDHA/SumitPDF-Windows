@@ -31,6 +31,7 @@ SolidCompression=yes
 WizardStyle=modern
 OutputDir=..\dist
 OutputBaseFilename=SumitPDF-Setup-{#AppVersion}-x64
+SetupIconFile=..\desktopApp\src\main\resources\sumitpdf.ico
 UninstallDisplayIcon={app}\{#AppExeName}
 VersionInfoVersion={#AppVersion}
 VersionInfoCompany={#AppPublisher}

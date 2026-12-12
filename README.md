@@ -1,9 +1,13 @@
-# SumitPDF for Windows
+<div align="center">
+  <img src="docs/assets/sumitpdf-banner.svg" alt="SumitPDF for Windows Banner" width="880" />
+  <br /><br />
+  <a href="https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/latest"><img src="https://img.shields.io/github/v/release/SUMESHNANDHA/SumitPDF-Windows?style=for-the-badge&color=0D9488" alt="Release" /></a>
+  <img src="https://img.shields.io/badge/Platform-Windows%20x64-0D9488?style=for-the-badge" alt="Platform" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2563EB?style=for-the-badge" alt="License: MIT" /></a>
+  <a href="PRIVACY.md"><img src="https://img.shields.io/badge/Privacy-100%25%20Offline-059669?style=for-the-badge" alt="100% Offline" /></a>
+</div>
 
-[![Release](https://img.shields.io/github/v/release/SUMESHNANDHA/SumitPDF-Windows?style=flat-square&color=0D9488)](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/latest)
-[![Platform](https://img.shields.io/badge/platform-Windows%20x64-0D9488?style=flat-square)](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
-[![Privacy](https://img.shields.io/badge/privacy-100%25%20Offline-success?style=flat-square)](PRIVACY.md)
+<br />
 
 A fast, 100% offline-first desktop PDF workstation for Windows built with **Kotlin Multiplatform + Compose Multiplatform Desktop (JVM 17+)** and **Apache PDFBox**. Zero ads, zero subscriptions, zero cloud uploads.
 

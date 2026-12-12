@@ -48,6 +48,7 @@ compose.desktop {
                 menuGroup = "SumitPDF"
                 perUserInstall = true
                 upgradeUuid = "8f2a9c40-6b7c-4f2d-9e3a-2b1c4d5e6f70"
+                iconFile.set(project.file("src/main/resources/sumitpdf.ico"))
             }
         }
     }

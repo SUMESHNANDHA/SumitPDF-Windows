@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import com.sumeshnandha.pdfstudio.desktop.DesktopToolId
 import com.sumeshnandha.pdfstudio.desktop.DesktopWorkspaceState
 import com.sumeshnandha.pdfstudio.desktop.RibbonTab
+import com.sumeshnandha.pdfstudio.ui.components.SumitPdfBrandMark
 import com.sumeshnandha.pdfstudio.ui.theme.LocalBorderColor
 import com.sumeshnandha.pdfstudio.ui.theme.LocalToolPalette
 import com.sumeshnandha.pdfstudio.ui.theme.ToolFamilyPair
@@ -92,16 +93,22 @@ fun HomeToolsDashboard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        "SumitPDF Offline Workstation",
-                        style = MaterialTheme.typography.headlineSmall
-                    )
-                    Text(
-                        "100% private, zero-cloud PDF studio. Drop PDFs anywhere or pick a tool below.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    SumitPdfBrandMark(size = 46.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "SumitPDF Offline Workstation",
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                        Text(
+                            "100% private, zero-cloud PDF studio. Drop PDFs anywhere or pick a tool below.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 Button(onClick = onOpenFileClick) {
                     Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))

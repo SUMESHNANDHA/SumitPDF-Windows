@@ -85,6 +85,7 @@ import com.sumeshnandha.pdfstudio.desktop.DesktopToolId
 import com.sumeshnandha.pdfstudio.desktop.DesktopWorkspaceState
 import com.sumeshnandha.pdfstudio.desktop.InspectorSection
 import com.sumeshnandha.pdfstudio.desktop.RibbonTab
+import com.sumeshnandha.pdfstudio.ui.components.SumitPdfBrandMark
 import com.sumeshnandha.pdfstudio.ui.theme.LocalBorderColor
 import com.sumeshnandha.pdfstudio.ui.theme.LocalToolPalette
 import com.sumeshnandha.pdfstudio.ui.theme.ToolFamilyPair
@@ -119,21 +120,8 @@ fun DesktopRibbonBar(
                         .clickable { state.selectHomeTab() }
                         .padding(horizontal = 6.dp, vertical = 4.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(22.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(MaterialTheme.colorScheme.primary),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "S",
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
-                        )
-                    }
-                    Spacer(Modifier.width(7.dp))
+                    SumitPdfBrandMark(size = 24.dp)
+                    Spacer(Modifier.width(8.dp))
                     Text(
                         "SumitPDF",
                         style = MaterialTheme.typography.titleMedium,

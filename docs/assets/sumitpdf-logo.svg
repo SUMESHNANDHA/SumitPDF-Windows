@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="256" height="256">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#08443F"/>
+      <stop offset="50%" stop-color="#0D7E73"/>
+      <stop offset="100%" stop-color="#14B8A6"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="100" height="100" rx="26" ry="26" fill="url(#bgGrad)"/>
+  <!-- Folded white document -->
+  <polygon points="26,17 60,17 76,33 76,83 26,83" fill="#FCFBF8"/>
+  <!-- Warm amber-gold folded corner -->
+  <polygon points="60,17 60,33 76,33" fill="#F59E0B"/>
+  <!-- Hexagonal geometric S monogram -->
+  <polygon points="50,36 64,44 64,50 58,50 58,47 50,42 42,47 42,52 64,64 64,72 50,80 36,72 36,66 42,66 42,69 50,74 58,69 58,67 36,55 36,44" fill="#0B5B53"/>
+</svg>
