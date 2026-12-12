@@ -88,67 +88,67 @@ fun DesktopToolsPanel(state: DesktopWorkspaceState) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 SectionLabel("SCAN & CREATE")
-                ToolEntryCard("Create PDF", "Markdown or Paper Templates", palette.scanCreate) {
+                ToolEntryCard("Create Blank PDF", "Start from templates or notes", palette.scanCreate) {
                     state.activeTool = DesktopToolId.CREATE_PDF
                 }
-                ToolEntryCard("Photos to PDF", "Convert PNG/JPG images", palette.scanCreate) {
+                ToolEntryCard("Photos to PDF", "PNG / JPG images to PDF", palette.scanCreate) {
                     state.activeTool = DesktopToolId.IMAGES_TO_PDF
                 }
 
                 SectionLabel("COMBINE & ARRANGE")
-                ToolEntryCard("Combine PDFs", "Merge multiple PDFs", palette.combineArrange) {
+                ToolEntryCard("Merge PDFs", "Combine files into one", palette.combineArrange) {
                     state.activeTool = DesktopToolId.MERGE
                 }
-                ToolEntryCard("Split & Extract", "Page ranges or burst", palette.combineArrange) {
+                ToolEntryCard("Split PDF", "Extract pages or split files", palette.combineArrange) {
                     state.activeTool = DesktopToolId.SPLIT_EXTRACT
                 }
-                ToolEntryCard("Crop & Auto-Trim", "Margins & white trim", palette.combineArrange) {
+                ToolEntryCard("Crop & Resize", "Trim margins, A4 or lock edits", palette.combineArrange) {
                     state.activeTool = DesktopToolId.CROP_TRIM
                 }
 
                 SectionLabel("SIGN, MARKUP & FORMS")
-                ToolEntryCard("Sign, Markup & Redact", "Text, Stamps, Shapes, Notes", palette.signCoral) {
+                ToolEntryCard("Edit, Sign & Redact", "Add text, signatures & blackout", palette.signCoral) {
                     state.activeTool = DesktopToolId.SIGN_MARKUP_REDACT
                 }
-                ToolEntryCard("Fillable Forms", "Fill or create fillable form fields", palette.signCoral) {
+                ToolEntryCard("Fillable Forms", "Fill out or create form fields", palette.signCoral) {
                     state.inspectActiveForms()
                     state.activeTool = DesktopToolId.FORMS_DESIGNER
                 }
 
                 SectionLabel("EXTRACT & CONVERT")
-                ToolEntryCard("Recognize Text (OCR)", "Make scanned PDFs searchable", palette.textViolet) {
+                ToolEntryCard("Make Scans Searchable", "Recognize text in scanned PDFs", palette.textViolet) {
                     state.refreshInstalledOcrPacks()
                     state.activeTool = DesktopToolId.OCR_SEARCHABLE
                 }
-                ToolEntryCard("Extract & Convert", "DOCX, XLSX, CSV, EPUB, MD", palette.textViolet) {
+                ToolEntryCard("Convert PDF", "Export to Word, Excel & Text", palette.textViolet) {
                     state.activeTool = DesktopToolId.EXTRACT_CONVERT
                 }
-                ToolEntryCard("PDF to Images", "Export pages as PNG / JPG", palette.textViolet) {
+                ToolEntryCard("PDF to Images", "Save pages as PNG or JPG", palette.textViolet) {
                     state.activeTool = DesktopToolId.PDF_TO_IMAGES
                 }
 
                 SectionLabel("SHRINK, PROTECT & BATCH")
-                ToolEntryCard("Shrink File Size", "Vector-safe & target KB/MB", palette.shrinkProtect) {
+                ToolEntryCard("Compress PDF", "Reduce file size (KB / MB)", palette.shrinkProtect) {
                     state.activeTool = DesktopToolId.COMPRESS
                 }
-                ToolEntryCard("Lock / Unlock PDF", "AES-256 password protection", palette.shrinkProtect) {
+                ToolEntryCard("Password Protect", "Lock or unlock with a password", palette.shrinkProtect) {
                     state.activeTool = DesktopToolId.LOCK_UNLOCK
                 }
-                ToolEntryCard("Clean, PDF/A & Repair", "Metadata strip, archival, fix", palette.shrinkProtect) {
+                ToolEntryCard("Clean & Archive", "Remove hidden data & archive", palette.shrinkProtect) {
                     state.activeTool = DesktopToolId.METADATA_PDFA_REPAIR
                 }
 
                 SectionLabel("UTILITIES & PRO TOOLS")
-                ToolEntryCard("Watermark, Page # & Bates", "Headers, footers, Bates IDs", palette.combineArrange) {
+                ToolEntryCard("Page Numbers & Watermark", "Add headers, footers & stamps", palette.combineArrange) {
                     state.activeTool = DesktopToolId.WATERMARK_NUMBERS
                 }
-                ToolEntryCard("Compare PDFs", "Visual pixel + text diff", palette.textViolet) {
+                ToolEntryCard("Compare Two PDFs", "Highlight differences side-by-side", palette.textViolet) {
                     state.activeTool = DesktopToolId.COMPARE_PDFS
                 }
-                ToolEntryCard("QR Code Studio", "Generate offline QR PNG", palette.scanCreate) {
+                ToolEntryCard("Create QR Code", "Generate offline QR images", palette.scanCreate) {
                     state.activeTool = DesktopToolId.QR_STUDIO
                 }
-                ToolEntryCard("Batch Folder Wizard", "Compress, Clean, Export folders", palette.shrinkProtect) {
+                ToolEntryCard("Batch Process", "Run tools on entire folders", palette.shrinkProtect) {
                     state.activeTool = DesktopToolId.BATCH_WIZARD
                 }
             }
@@ -164,7 +164,7 @@ fun DesktopToolsPanel(state: DesktopWorkspaceState) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                 }
                 Text(
-                    text = activeTool.name.replace('_', ' '),
+                    text = activeTool.displayTitle,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -187,6 +187,40 @@ fun DesktopToolsPanel(state: DesktopWorkspaceState) {
 @Composable
 private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
     val activeFile = state.activeDoc?.uriString?.let { File(it) }
+    val requiresOpenPdf = tool !in setOf(
+        DesktopToolId.MERGE,
+        DesktopToolId.OFFICE_TO_PDF,
+        DesktopToolId.CREATE_PDF,
+        DesktopToolId.IMAGES_TO_PDF,
+        DesktopToolId.QR_STUDIO,
+        DesktopToolId.BATCH_WIZARD
+    )
+    if (activeFile == null && requiresOpenPdf) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            shape = RoundedCornerShape(8.dp),
+            border = BorderStroke(1.dp, LocalBorderColor.current),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "Open a PDF to use ${tool.displayTitle}",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium
+                )
+                Button(
+                    onClick = { pickFile("Open PDF", "pdf")?.let { state.openFile(it) } },
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Open PDF")
+                }
+            }
+        }
+    }
 
     when (tool) {
         DesktopToolId.MERGE -> {
@@ -1105,7 +1139,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                     onClick = {
                         activeFile?.let { src ->
                             saveFile("Export ${fmt.label}", "${src.nameWithoutExtension}.${fmt.extension}")?.let { out ->
-                                state.runToolJob("Export ${fmt.extension.uppercase()}") {
+                                state.runToolJob("Export ${fmt.extension.uppercase()}", outputTarget = out) {
                                     val chars = state.exporter.inspectTextDensity(src).getOrDefault(0)
                                     state.exporter.export(src, out, fmt).map {
                                         if (chars < 20) "Exported ${out.name} (Warning: low selectable text — consider OCR)"
@@ -1176,7 +1210,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 onClick = {
                     val src = activeFile ?: return@Button
                     val dir = pickFolder("Select Output Folder") ?: return@Button
-                    state.runToolJob("Export PNGs") {
+                    state.runToolJob("Export PNGs", outputTarget = dir) {
                         state.manipulator.pdfToImages(src, dir, asPng = true).map { n -> "Exported $n PNGs to ${dir.name}" }
                     }
                 },
@@ -1187,7 +1221,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 onClick = {
                     activeFile?.let { src ->
                         pickFolder("Select Output Folder")?.let { dir ->
-                            state.runToolJob("Export JPEGs") {
+                            state.runToolJob("Export JPEGs", outputTarget = dir) {
                                 state.manipulator.pdfToImages(src, dir, asPng = false).map { n -> "Exported $n JPEGs to ${dir.name}" }
                             }
                         }
@@ -1300,7 +1334,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
             Button(
                 onClick = {
                     val out = saveFile("Save QR PNG", "qr_code.png") ?: return@Button
-                    state.runToolJob("Generate QR Code") {
+                    state.runToolJob("Generate QR Code", outputTarget = out) {
                         state.compressionAndCompare.generateQrCodePng(payload, out).map { "Saved QR -> ${out.name}" }
                     }
                 },
@@ -1322,7 +1356,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 onClick = {
                     val i = inDir ?: return@Button
                     val o = outDir ?: return@Button
-                    state.runToolJob("Batch Compress") {
+                    state.runToolJob("Batch Compress", outputTarget = o) {
                         Result.success(state.batchRunner.runBatchCompress(i, o, 1024L * 1024L).summary)
                     }
                 },
@@ -1427,9 +1461,9 @@ private fun ToolEntryCard(title: String, subtitle: String, pair: ToolFamilyPair,
     val borderColor = LocalBorderColor.current
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(8.dp),
         border = BorderStroke(1.dp, borderColor),
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick)
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier.padding(10.dp),
@@ -1437,7 +1471,7 @@ private fun ToolEntryCard(title: String, subtitle: String, pair: ToolFamilyPair,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
-                modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(pair.container),
+                modifier = Modifier.size(30.dp).clip(RoundedCornerShape(6.dp)).background(pair.container),
                 contentAlignment = Alignment.Center
             ) {
                 Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(pair.accent))

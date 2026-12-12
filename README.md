@@ -47,6 +47,8 @@ Choose the package that fits your workflow from the **[Latest GitHub Release](ht
 | **Portable ZIP (`.zip`)** | USB drives or no-install use — keeps all settings & data inside `.\data\` | [Download `SumitPDF-Portable-1.1.0-x64.zip`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.1.0/SumitPDF-Portable-1.1.0-x64.zip) |
 | **Checksums** | Verify file integrity after downloading | [View `SHA256SUMS.txt`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.1.0/SHA256SUMS.txt) |
 
+> **First-time install note:** Because SumitPDF is a newly released open-source app awaiting code-signing approval, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway** to install, or verify your download with `SHA256SUMS.txt`.
+
 > **System Requirements:** Windows 10 or Windows 11 (`x64`). Java and Tesseract OCR are bundled—no extra runtime downloads required.
 
 ---

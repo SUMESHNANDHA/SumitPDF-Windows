@@ -6,11 +6,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -230,6 +237,61 @@ fun main(args: Array<String>) = application {
 
                     if (!workspaceState.isPresentationMode) {
                         BottomStatusBar(state = workspaceState)
+                    }
+
+                    workspaceState.activeLegalDialog?.let { dlg ->
+                        val body = when (dlg) {
+                            LegalDialogType.ABOUT -> com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.ABOUT_TEXT
+                            LegalDialogType.PRIVACY -> com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.PRIVACY_POLICY
+                            LegalDialogType.TERMS -> com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.TERMS_AND_CONDITIONS
+                            LegalDialogType.LICENSES -> com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.OPEN_SOURCE_LICENSES
+                        }
+                        AlertDialog(
+                            onDismissRequest = { workspaceState.activeLegalDialog = null },
+                            shape = RoundedCornerShape(12.dp),
+                            title = { Text(dlg.title) },
+                            text = {
+                                Column(
+                                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(body, style = MaterialTheme.typography.bodyMedium)
+                                    if (dlg == LegalDialogType.ABOUT || dlg == LegalDialogType.PRIVACY) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            TextButton(
+                                                onClick = {
+                                                    if (!workspaceState.openExternalUrl(com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.GITHUB_URL)) {
+                                                        workspaceState.copyToClipboard(com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.GITHUB_URL)
+                                                        workspaceState.statusMessage = "Copied GitHub URL to clipboard"
+                                                    }
+                                                }
+                                            ) {
+                                                Text("Open GitHub")
+                                            }
+                                            TextButton(
+                                                onClick = {
+                                                    workspaceState.copyToClipboard(com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.GITHUB_URL)
+                                                    workspaceState.statusMessage = "Copied GitHub link"
+                                                }
+                                            ) {
+                                                Text("Copy Link")
+                                            }
+                                            TextButton(onClick = { workspaceState.openFeedbackEmail() }) {
+                                                Text("Email Support")
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = { workspaceState.activeLegalDialog = null },
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text("Close")
+                                }
+                            }
+                        )
                     }
                 }
             }

@@ -1,5 +1,6 @@
 package com.sumeshnandha.pdfstudio.desktop.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -113,6 +114,7 @@ import com.sumeshnandha.pdfstudio.ui.theme.LocalToolPalette
 import com.sumeshnandha.pdfstudio.ui.theme.ToolFamilyPair
 import java.io.File
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DesktopRibbonBar(
     state: DesktopWorkspaceState,
@@ -189,100 +191,134 @@ fun DesktopRibbonBar(
                     Text(state.themeMode.label, style = MaterialTheme.typography.labelMedium)
                 }
 
-                IconButton(onClick = { state.showLeftRail = !state.showLeftRail }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.ViewSidebar, contentDescription = "Toggle Left Rail", modifier = Modifier.size(18.dp))
+                val leftTooltipState = rememberTooltipState()
+                val rightTooltipState = rememberTooltipState()
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    tooltip = { PlainTooltip { Text("Toggle Left Navigation Pane") } },
+                    state = leftTooltipState
+                ) {
+                    IconButton(onClick = { state.showLeftRail = !state.showLeftRail }, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ViewSidebar,
+                            contentDescription = "Toggle Left Navigation Pane",
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
-                IconButton(onClick = { state.showRightInspector = !state.showRightInspector }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.ViewSidebar, contentDescription = "Toggle Right Inspector", modifier = Modifier.size(18.dp))
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    tooltip = { PlainTooltip { Text("Toggle Right Inspector Pane") } },
+                    state = rightTooltipState
+                ) {
+                    IconButton(onClick = { state.showRightInspector = !state.showRightInspector }, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ViewSidebar,
+                            contentDescription = "Toggle Right Inspector Pane",
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }
         HorizontalDivider(color = borderColor)
 
-        // Row 2: Contextual Tool Ribbon Strip
+        // Row 2: Contextual Tool Ribbon Strip with Fluent Groups
         Surface(
             color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth().height(64.dp)
+            modifier = Modifier.fillMaxWidth().height(76.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 when (state.activeRibbonTab) {
                     RibbonTab.HOME -> {
-                        RibbonToolButton(Icons.Rounded.FolderOpen, "Open", palette.scanCreate, true, tooltip = "Open PDF (Ctrl+O)", onClick = onOpenFileClick)
-                        RibbonToolButton(Icons.Rounded.SaveAs, "Save As", palette.scanCreate, hasDoc, tooltip = "Save PDF As (Ctrl+Shift+S)", onClick = onSaveAsClick)
-                        RibbonToolButton(Icons.Rounded.Print, "Print", palette.slateNeutral, hasDoc, tooltip = "Print PDF (Ctrl+P)") { state.printActive() }
-                        RibbonDivider(borderColor)
-                        RibbonToolButton(Icons.AutoMirrored.Rounded.RotateRight, "Rotate 90°", palette.combineArrange, hasDoc) { state.rotate90() }
-                        RibbonToolButton(
-                            Icons.AutoMirrored.Rounded.MenuBook,
-                            "Two-Page View",
-                            palette.combineArrange,
-                            hasDoc,
-                            active = doc?.isBookSpread == true,
-                            tooltip = "Show two pages side-by-side"
-                        ) { state.toggleBookSpread() }
-                        RibbonToolButton(
-                            Icons.Rounded.DarkMode,
-                            "Dark Page Mode",
-                            palette.textViolet,
-                            hasDoc,
-                            active = doc?.isNightFilter == true,
-                            tooltip = "Invert page colors for comfortable night reading"
-                        ) { state.toggleNightFilter() }
-                        RibbonToolButton(
-                            Icons.Rounded.Description,
-                            "Easy Reading View",
-                            palette.textViolet,
-                            hasDoc,
-                            active = state.isReaderReflowMode,
-                            tooltip = "Reflow text to fit screen width"
-                        ) { state.toggleReaderReflow() }
-                        RibbonToolButton(
-                            Icons.Rounded.RecordVoiceOver,
-                            if (state.isSpeaking) "Stop Reading" else "Read Aloud",
-                            palette.textViolet,
-                            hasDoc,
-                            active = state.isSpeaking,
-                            tooltip = "Read current page out loud"
-                        ) { state.toggleSpeaking() }
-                        RibbonToolButton(
-                            Icons.Rounded.Fullscreen,
-                            "Present (F11)",
-                            palette.slateNeutral,
-                            hasDoc
-                        ) { state.isPresentationMode = true }
-                        RibbonToolButton(
-                            Icons.Rounded.VerticalSplit,
-                            "Split View",
-                            palette.combineArrange,
-                            hasDoc,
-                            active = state.splitViewFile != null
-                        ) {
-                            if (state.splitViewFile != null) {
-                                state.openSplitViewFile(null)
-                            } else {
-                                DesktopFileDialogs.pickFile("Open Second PDF for Split View", "pdf")?.let {
-                                    state.openSplitViewFile(it)
-                                }
+                        RibbonGroup("File", borderColor, showDivider = hasDoc || !state.isHomeTabActive) {
+                            RibbonToolButton(Icons.Rounded.FolderOpen, "Open", palette.scanCreate, true, tooltip = "Open PDF (Ctrl+O)", onClick = onOpenFileClick)
+                            if (hasDoc || !state.isHomeTabActive) {
+                                RibbonToolButton(Icons.Rounded.SaveAs, "Save As", palette.scanCreate, hasDoc, tooltip = "Save PDF As (Ctrl+Shift+S)", onClick = onSaveAsClick)
+                                RibbonToolButton(Icons.Rounded.Print, "Print", palette.slateNeutral, hasDoc, tooltip = "Print PDF (Ctrl+P)") { state.printActive() }
                             }
                         }
-                        RibbonToolButton(Icons.Rounded.BookmarkAdd, "Bookmark", palette.scanCreate, hasDoc) { state.addBookmarkForCurrentPage() }
-                        RibbonDivider(borderColor)
-                        RibbonToolButton(Icons.Rounded.Search, "Find", palette.textViolet, hasDoc, tooltip = "Find Text in PDF (Ctrl+F)") {
-                            state.inspectorSection = InspectorSection.SEARCH
-                            state.showRightInspector = true
+                        if (hasDoc || !state.isHomeTabActive) {
+                            RibbonGroup("View", borderColor) {
+                                RibbonToolButton(Icons.AutoMirrored.Rounded.RotateRight, "Rotate 90°", palette.combineArrange, hasDoc) { state.rotate90() }
+                                RibbonToolButton(
+                                    Icons.AutoMirrored.Rounded.MenuBook,
+                                    "Two-Page View",
+                                    palette.combineArrange,
+                                    hasDoc,
+                                    active = doc?.isBookSpread == true,
+                                    tooltip = "Show two pages side-by-side"
+                                ) { state.toggleBookSpread() }
+                                RibbonToolButton(
+                                    Icons.Rounded.DarkMode,
+                                    "Dark Page",
+                                    palette.textViolet,
+                                    hasDoc,
+                                    active = doc?.isNightFilter == true,
+                                    tooltip = "Invert page colors for comfortable night reading"
+                                ) { state.toggleNightFilter() }
+                                RibbonToolButton(
+                                    Icons.Rounded.Description,
+                                    "Easy Read",
+                                    palette.textViolet,
+                                    hasDoc,
+                                    active = state.isReaderReflowMode,
+                                    tooltip = "Reflow text to fit screen width"
+                                ) { state.toggleReaderReflow() }
+                                RibbonToolButton(
+                                    Icons.Rounded.RecordVoiceOver,
+                                    if (state.isSpeaking) "Stop Reading" else "Read Aloud",
+                                    palette.textViolet,
+                                    hasDoc,
+                                    active = state.isSpeaking,
+                                    tooltip = "Read current page out loud"
+                                ) { state.toggleSpeaking() }
+                                RibbonToolButton(
+                                    Icons.Rounded.Fullscreen,
+                                    "Full Screen (F11)",
+                                    palette.slateNeutral,
+                                    hasDoc
+                                ) { state.isPresentationMode = true }
+                                RibbonToolButton(
+                                    Icons.Rounded.VerticalSplit,
+                                    "Split View",
+                                    palette.combineArrange,
+                                    hasDoc,
+                                    active = state.splitViewFile != null
+                                ) {
+                                    if (state.splitViewFile != null) {
+                                        state.openSplitViewFile(null)
+                                    } else {
+                                        DesktopFileDialogs.pickFile("Open Second PDF for Split View", "pdf")?.let {
+                                            state.openSplitViewFile(it)
+                                        }
+                                    }
+                                }
+                                RibbonToolButton(Icons.Rounded.BookmarkAdd, "Bookmark", palette.scanCreate, hasDoc) { state.addBookmarkForCurrentPage() }
+                            }
                         }
-                        RibbonToolButton(Icons.Rounded.MergeType, "Merge", palette.combineArrange, true) {
-                            state.openToolInInspector(DesktopToolId.MERGE)
-                        }
-                        RibbonToolButton(Icons.Rounded.Compress, "Shrink PDF", palette.shrinkProtect, hasDoc) {
-                            state.openToolInInspector(DesktopToolId.COMPRESS)
+                        RibbonGroup("Tools", borderColor, showDivider = false) {
+                            if (hasDoc || !state.isHomeTabActive) {
+                                RibbonToolButton(Icons.Rounded.Search, "Find", palette.textViolet, hasDoc, tooltip = "Find Text in PDF (Ctrl+F)") {
+                                    state.inspectorSection = InspectorSection.SEARCH
+                                    state.showRightInspector = true
+                                }
+                            }
+                            RibbonToolButton(Icons.Rounded.MergeType, "Merge PDFs", palette.combineArrange, true) {
+                                state.openToolInInspector(DesktopToolId.MERGE)
+                            }
+                            if (hasDoc || !state.isHomeTabActive) {
+                                RibbonToolButton(Icons.Rounded.Compress, "Compress PDF", palette.shrinkProtect, hasDoc) {
+                                    state.openToolInInspector(DesktopToolId.COMPRESS)
+                                }
+                            }
                         }
                     }
 
@@ -483,7 +519,7 @@ fun DesktopRibbonBar(
                             state.initOrganizerPages()
                             state.isVisualPageGridOpen = !state.isVisualPageGridOpen
                         }
-                        RibbonToolButton(Icons.Rounded.MergeType, "Combine PDFs", palette.combineArrange, true) {
+                        RibbonToolButton(Icons.Rounded.MergeType, "Merge PDFs", palette.combineArrange, true) {
                             state.openToolInInspector(DesktopToolId.MERGE)
                         }
                         RibbonToolButton(Icons.AutoMirrored.Rounded.CallSplit, "Split PDF", palette.combineArrange, hasDoc, tooltip = "Extract pages or split into single pages") {
@@ -508,56 +544,62 @@ fun DesktopRibbonBar(
                     }
 
                     RibbonTab.CONVERT_OCR -> {
-                        RibbonToolButton(Icons.Rounded.DocumentScanner, "Recognize Text", palette.textViolet, hasDoc, tooltip = "Make scanned PDFs searchable (OCR)") {
-                            state.refreshInstalledOcrPacks()
-                            state.openToolInInspector(DesktopToolId.OCR_SEARCHABLE)
+                        RibbonGroup("Export", borderColor) {
+                            RibbonToolButton(Icons.Rounded.DocumentScanner, "Make Scans Searchable", palette.textViolet, hasDoc, tooltip = "Recognize text in scanned PDFs (OCR)") {
+                                state.refreshInstalledOcrPacks()
+                                state.openToolInInspector(DesktopToolId.OCR_SEARCHABLE)
+                            }
+                            RibbonToolButton(Icons.Rounded.TableChart, "Convert PDF", palette.textViolet, hasDoc, tooltip = "Export to Word, Excel, CSV & Text") {
+                                state.openToolInInspector(DesktopToolId.EXTRACT_CONVERT)
+                            }
+                            RibbonToolButton(Icons.Rounded.Image, "PDF to Images", palette.textViolet, hasDoc, tooltip = "Save pages as PNG or JPG") {
+                                state.openToolInInspector(DesktopToolId.PDF_TO_IMAGES)
+                            }
                         }
-                        RibbonToolButton(Icons.Rounded.TableChart, "Export Office", palette.textViolet, hasDoc) {
-                            state.openToolInInspector(DesktopToolId.EXTRACT_CONVERT)
-                        }
-                        RibbonToolButton(Icons.Rounded.Image, "PDF to Images", palette.textViolet, hasDoc) {
-                            state.openToolInInspector(DesktopToolId.PDF_TO_IMAGES)
-                        }
-                        RibbonDivider(borderColor)
-                        RibbonToolButton(Icons.Rounded.ContentPaste, "Office/Clip->PDF", palette.scanCreate, true) {
-                            state.openToolInInspector(DesktopToolId.OFFICE_TO_PDF)
-                        }
-                        RibbonToolButton(Icons.Rounded.PhotoLibrary, "Photos to PDF", palette.scanCreate, true) {
-                            state.openToolInInspector(DesktopToolId.IMAGES_TO_PDF)
-                        }
-                        RibbonToolButton(Icons.Rounded.EditNote, "Create PDF", palette.scanCreate, true) {
-                            state.openToolInInspector(DesktopToolId.CREATE_PDF)
+                        RibbonGroup("Create", borderColor, showDivider = false) {
+                            RibbonToolButton(Icons.Rounded.ContentPaste, "Word & Clipboard to PDF", palette.scanCreate, true) {
+                                state.openToolInInspector(DesktopToolId.OFFICE_TO_PDF)
+                            }
+                            RibbonToolButton(Icons.Rounded.PhotoLibrary, "Photos to PDF", palette.scanCreate, true) {
+                                state.openToolInInspector(DesktopToolId.IMAGES_TO_PDF)
+                            }
+                            RibbonToolButton(Icons.Rounded.EditNote, "Create Blank PDF", palette.scanCreate, true) {
+                                state.openToolInInspector(DesktopToolId.CREATE_PDF)
+                            }
                         }
                     }
 
                     RibbonTab.PROTECT_BATCH -> {
-                        RibbonToolButton(Icons.Rounded.Compress, "Shrink Size", palette.shrinkProtect, hasDoc) {
-                            state.openToolInInspector(DesktopToolId.COMPRESS)
+                        RibbonGroup("Protect", borderColor) {
+                            RibbonToolButton(Icons.Rounded.Compress, "Compress PDF", palette.shrinkProtect, hasDoc, tooltip = "Reduce file size (KB / MB)") {
+                                state.openToolInInspector(DesktopToolId.COMPRESS)
+                            }
+                            RibbonToolButton(Icons.Rounded.Lock, "Password Protect", palette.shrinkProtect, hasDoc, tooltip = "Lock or unlock with a password (AES-256)") {
+                                state.openToolInInspector(DesktopToolId.LOCK_UNLOCK)
+                            }
+                            RibbonToolButton(Icons.Rounded.CleaningServices, "Clean & Archive", palette.shrinkProtect, hasDoc, tooltip = "Remove hidden data & archive (PDF/A)") {
+                                state.openToolInInspector(DesktopToolId.METADATA_PDFA_REPAIR)
+                            }
+                            RibbonToolButton(Icons.Rounded.AutoFixHigh, "Repair Damaged PDF", palette.shrinkProtect, hasDoc, tooltip = "Fix corrupted or unreadable files") {
+                                state.openToolInInspector(DesktopToolId.METADATA_PDFA_REPAIR)
+                            }
                         }
-                        RibbonToolButton(Icons.Rounded.Lock, "Password Protect", palette.shrinkProtect, hasDoc, tooltip = "Strong 256-bit encryption (AES-256)") {
-                            state.openToolInInspector(DesktopToolId.LOCK_UNLOCK)
-                        }
-                        RibbonToolButton(Icons.Rounded.CleaningServices, "Clean & Archive", palette.shrinkProtect, hasDoc, tooltip = "Remove hidden data or convert to Long-Term Archive (PDF/A)") {
-                            state.openToolInInspector(DesktopToolId.METADATA_PDFA_REPAIR)
-                        }
-                        RibbonToolButton(Icons.Rounded.AutoFixHigh, "Repair PDF", palette.shrinkProtect, hasDoc) {
-                            state.openToolInInspector(DesktopToolId.METADATA_PDFA_REPAIR)
-                        }
-                        RibbonDivider(borderColor)
-                        RibbonToolButton(Icons.AutoMirrored.Rounded.CompareArrows, "Compare PDFs", palette.textViolet, hasDoc) {
-                            state.openToolInInspector(DesktopToolId.COMPARE_PDFS)
-                        }
-                        RibbonToolButton(Icons.Rounded.VerifiedUser, "Certificate Sign", palette.signCoral, hasDoc, tooltip = "Digital Certificate Sign (.pfx / .p12)") {
-                            state.openToolInInspector(DesktopToolId.X509_SIGN)
-                        }
-                        RibbonToolButton(Icons.Rounded.QrCode2, "QR Studio", palette.scanCreate, true) {
-                            state.openToolInInspector(DesktopToolId.QR_STUDIO)
-                        }
-                        RibbonToolButton(Icons.Rounded.Build, "Batch Process", palette.shrinkProtect, true, tooltip = "Run tools across entire folders") {
-                            state.openToolInInspector(DesktopToolId.BATCH_WIZARD)
-                        }
-                        RibbonToolButton(Icons.Rounded.PlayArrow, "Workflows", palette.textViolet, hasDoc, tooltip = "Automated multi-step workflows (Macros)") {
-                            state.openToolInInspector(DesktopToolId.MACRO_CHAINS)
+                        RibbonGroup("Tools", borderColor, showDivider = false) {
+                            RibbonToolButton(Icons.AutoMirrored.Rounded.CompareArrows, "Compare Two PDFs", palette.textViolet, hasDoc, tooltip = "Highlight differences side-by-side") {
+                                state.openToolInInspector(DesktopToolId.COMPARE_PDFS)
+                            }
+                            RibbonToolButton(Icons.Rounded.VerifiedUser, "Certificate Sign", palette.signCoral, hasDoc, tooltip = "Digital Certificate Sign (.pfx / .p12)") {
+                                state.openToolInInspector(DesktopToolId.X509_SIGN)
+                            }
+                            RibbonToolButton(Icons.Rounded.QrCode2, "Create QR Code", palette.scanCreate, true, tooltip = "Generate offline QR images") {
+                                state.openToolInInspector(DesktopToolId.QR_STUDIO)
+                            }
+                            RibbonToolButton(Icons.Rounded.Build, "Batch Process", palette.shrinkProtect, true, tooltip = "Run tools on entire folders") {
+                                state.openToolInInspector(DesktopToolId.BATCH_WIZARD)
+                            }
+                            RibbonToolButton(Icons.Rounded.PlayArrow, "Automated Workflows", palette.textViolet, hasDoc, tooltip = "Run multi-step automated sequences") {
+                                state.openToolInInspector(DesktopToolId.MACRO_CHAINS)
+                            }
                         }
                     }
 
@@ -625,9 +667,42 @@ fun DesktopRibbonBar(
 }
 
 @Composable
+private fun RibbonGroup(
+    label: String,
+    borderColor: Color,
+    showDivider: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxHeight()) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxHeight()
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                content()
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+        if (showDivider) {
+            RibbonDivider(borderColor)
+        }
+    }
+}
+
+@Composable
 private fun RibbonDivider(borderColor: Color) {
     VerticalDivider(
-        modifier = Modifier.height(36.dp).padding(horizontal = 4.dp),
+        modifier = Modifier.height(48.dp).padding(horizontal = 6.dp),
         color = borderColor
     )
 }
@@ -656,21 +731,21 @@ private fun RibbonToolButton(
     ) {
         Surface(
             color = bg,
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(6.dp),
             modifier = Modifier
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(6.dp))
                 .clickable(enabled = enabled, onClick = onClick)
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
-                        .clip(RoundedCornerShape(7.dp))
+                        .size(24.dp)
+                        .clip(RoundedCornerShape(6.dp))
                         .background(pair.container.copy(alpha = alpha)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -678,10 +753,10 @@ private fun RibbonToolButton(
                         imageVector = icon,
                         contentDescription = label,
                         tint = pair.accent.copy(alpha = alpha),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),

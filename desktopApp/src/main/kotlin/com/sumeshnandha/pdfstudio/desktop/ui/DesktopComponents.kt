@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NavigateBefore
 import androidx.compose.material.icons.rounded.NavigateNext
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.SaveAs
 import androidx.compose.material.icons.rounded.Search
@@ -57,6 +59,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
@@ -1170,16 +1173,18 @@ fun RightInspectorPanel(state: DesktopWorkspaceState) {
                     val selected = state.inspectorSection == section
                     Surface(
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else borderColor),
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(6.dp))
                             .clickable { state.inspectorSection = section }
                     ) {
                         Box(modifier = Modifier.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 text = section.label,
                                 style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -1282,111 +1287,145 @@ fun RightInspectorPanel(state: DesktopWorkspaceState) {
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("Workspace Settings", style = MaterialTheme.typography.titleMedium)
-
-                            Text("Theme Mode", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            com.sumeshnandha.pdfstudio.domain.model.AppThemeMode.entries.forEach { mode ->
-                                OutlinedButton(
-                                    onClick = { state.setTheme(mode) },
-                                    modifier = Modifier.fillMaxWidth()
+                            // 1. Appearance (3-segment selector)
+                            Text("Appearance", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(6.dp),
+                                border = BorderStroke(1.dp, borderColor),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(3.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
-                                    Text(if (state.themeMode == mode) "✓ ${mode.label}" else mode.label)
+                                    listOf(
+                                        com.sumeshnandha.pdfstudio.domain.model.AppThemeMode.LIGHT to "Light",
+                                        com.sumeshnandha.pdfstudio.domain.model.AppThemeMode.DARK to "Dark",
+                                        com.sumeshnandha.pdfstudio.domain.model.AppThemeMode.AMOLED_BLACK to "AMOLED"
+                                    ).forEach { (mode, shortLabel) ->
+                                        val selected = state.themeMode == mode
+                                        Surface(
+                                            color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                            shape = RoundedCornerShape(4.dp),
+                                            border = if (selected) BorderStroke(1.dp, borderColor) else null,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .clickable { state.setTheme(mode) }
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.padding(vertical = 6.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = shortLabel,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
 
-                            HorizontalDivider(color = borderColor)
-
-                            OutlinedButton(
-                                onClick = { state.toggleWindowsHelloLock() },
+                            // 2. Security & Behavior
+                            Text("Security & Behavior", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, borderColor),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(if (state.windowsHelloLockEnabled) "✓ Windows Hello Lock: On" else "Windows Hello Lock: Off")
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    FluentSwitchRow(
+                                        title = "Windows Hello Lock",
+                                        subtitle = "Require Windows sign-in on startup",
+                                        checked = state.windowsHelloLockEnabled,
+                                        onCheckedChange = { state.toggleWindowsHelloLock() }
+                                    )
+                                    HorizontalDivider(color = borderColor)
+                                    FluentSwitchRow(
+                                        title = "Ask Before Downloading OCR Packs",
+                                        subtitle = "Confirm before fetching language data",
+                                        checked = state.askBeforeDownload,
+                                        onCheckedChange = { state.toggleAskBeforeDownload() }
+                                    )
+                                }
                             }
 
-                            OutlinedButton(
-                                onClick = { state.toggleAskBeforeDownload() },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(if (state.askBeforeDownload) "✓ Confirm OCR Downloads: On" else "Confirm OCR Downloads: Off")
-                            }
-
-                            OutlinedButton(
-                                onClick = { state.clearTemporaryCache() },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Clear Temporary Cache")
-                            }
-
-                            OutlinedButton(
-                                onClick = { state.checkForUpdates() },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Check for Updates (GitHub)")
-                            }
-
-                            OutlinedButton(
-                                onClick = {
-                                    val exePath = ProcessHandle.current().info().command().orElse("")
-                                    if (exePath.endsWith("SumitPDF.exe", ignoreCase = true)) {
-                                        state.runToolJob("Register .pdf Association") {
-                                            state.shellIntegration.registerPerUserPdfAssociation(exePath)
-                                                .map { "Registered SumitPDF for .pdf files" }
+                            // 3. Maintenance & System
+                            Text("Maintenance & System", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(
+                                    onClick = { state.clearTemporaryCache() },
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Clear Cache")
+                                }
+                                OutlinedButton(
+                                    onClick = { state.checkForUpdates() },
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Check for Updates")
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        val exePath = ProcessHandle.current().info().command().orElse("")
+                                        if (exePath.endsWith("SumitPDF.exe", ignoreCase = true)) {
+                                            state.runToolJob("Register .pdf Association") {
+                                                state.shellIntegration.registerPerUserPdfAssociation(exePath)
+                                                    .map { "Registered SumitPDF for .pdf files" }
+                                            }
+                                        } else {
+                                            state.statusMessage = "Run from installed SumitPDF.exe to set as default PDF app."
                                         }
-                                    } else {
-                                        state.statusMessage = "Run from installed SumitPDF.exe to register .pdf association."
-                                    }
-                                },
+                                    },
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Set as Default PDF App")
+                                }
+                            }
+
+                            // 4. Help & Legal
+                            Text("Help & Legal", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, borderColor),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Associate .pdf with SumitPDF")
-                            }
-
-                            HorizontalDivider(color = borderColor)
-                            Text("Support, Privacy & Legal", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                            OutlinedButton(onClick = { state.openFeedbackEmail() }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Send Feedback / Support")
-                            }
-                            OutlinedButton(onClick = { state.openGitHubIssues() }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Report Issue on GitHub")
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    DesktopFileDialogs.saveFile("Export Error Report", "sumitpdf_error_report.txt", "txt")?.let {
-                                        state.exportDiagnosticsLog(it)
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    FluentLinkRow("Send Feedback") { state.openFeedbackEmail() }
+                                    HorizontalDivider(color = borderColor)
+                                    FluentLinkRow("Report an Issue") { state.openGitHubIssues() }
+                                    HorizontalDivider(color = borderColor)
+                                    FluentLinkRow("Privacy Policy") {
+                                        state.activeLegalDialog = com.sumeshnandha.pdfstudio.desktop.LegalDialogType.PRIVACY
                                     }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Error Report (No Document Data)")
+                                    HorizontalDivider(color = borderColor)
+                                    FluentLinkRow("About SumitPDF") {
+                                        state.activeLegalDialog = com.sumeshnandha.pdfstudio.desktop.LegalDialogType.ABOUT
+                                    }
+                                    HorizontalDivider(color = borderColor)
+                                    FluentLinkRow("Save Error Report") {
+                                        DesktopFileDialogs.saveFile("Save Error Report", "sumitpdf_error_report.txt", "txt")?.let {
+                                            state.exportDiagnosticsLog(it)
+                                        }
+                                    }
+                                }
                             }
-
-                            OutlinedButton(
-                                onClick = { state.activeLegalDialog = com.sumeshnandha.pdfstudio.desktop.LegalDialogType.PRIVACY },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Privacy Policy") }
-
-                            OutlinedButton(
-                                onClick = { state.activeLegalDialog = com.sumeshnandha.pdfstudio.desktop.LegalDialogType.TERMS },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Terms & Conditions") }
-
-                            OutlinedButton(
-                                onClick = { state.activeLegalDialog = com.sumeshnandha.pdfstudio.desktop.LegalDialogType.LICENSES },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Open-Source Licenses") }
-
-                            OutlinedButton(
-                                onClick = { state.activeLegalDialog = com.sumeshnandha.pdfstudio.desktop.LegalDialogType.ABOUT },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("About SumitPDF") }
 
                             Text(
                                 text = com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.COPYRIGHT_LINE,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -1395,27 +1434,53 @@ fun RightInspectorPanel(state: DesktopWorkspaceState) {
             }
         }
     }
+}
 
-    state.activeLegalDialog?.let { dlg ->
-        val body = when (dlg) {
-            com.sumeshnandha.pdfstudio.desktop.LegalDialogType.ABOUT -> com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.ABOUT_TEXT
-            com.sumeshnandha.pdfstudio.desktop.LegalDialogType.PRIVACY -> com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.PRIVACY_POLICY
-            com.sumeshnandha.pdfstudio.desktop.LegalDialogType.TERMS -> com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.TERMS_AND_CONDITIONS
-            com.sumeshnandha.pdfstudio.desktop.LegalDialogType.LICENSES -> com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent.OPEN_SOURCE_LICENSES
+@Composable
+private fun FluentSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { state.activeLegalDialog = null },
-            title = { Text(dlg.title) },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(body, style = MaterialTheme.typography.bodyMedium)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { state.activeLegalDialog = null }) {
-                    Text("Close")
-                }
-            }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun FluentLinkRow(label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+        Icon(
+            Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
         )
     }
 }
@@ -1463,13 +1528,43 @@ fun BottomStatusBar(state: DesktopWorkspaceState) {
             Spacer(Modifier.weight(1f))
 
             state.statusMessage?.let { msg ->
-                Text(
-                    text = msg,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val out = state.lastOutputFile
+                    if (out != null && out.exists()) {
+                        if (out.isFile) {
+                            Text(
+                                text = "Open File",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable { state.openOutputFile(out) }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                            )
+                        }
+                        Text(
+                            text = "Show in Folder",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .clickable { state.showInFolder(out) }
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                        )
+                    }
+                }
             }
 
             if (doc != null && !state.isHomeTabActive && !doc.isPasswordProtected) {

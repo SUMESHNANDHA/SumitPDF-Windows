@@ -72,29 +72,29 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-enum class DesktopToolId {
-    MERGE,
-    SPLIT_EXTRACT,
-    PAGE_ORGANIZER,
-    CROP_TRIM,
-    WATERMARK_NUMBERS,
-    COMPRESS,
-    LOCK_UNLOCK,
-    METADATA_PDFA_REPAIR,
-    SIGN_MARKUP_REDACT,
-    X509_SIGN,
-    FORMS_DESIGNER,
-    COMMENTS_MANAGER,
-    EXTRACT_CONVERT,
-    OFFICE_TO_PDF,
-    CREATE_PDF,
-    IMAGES_TO_PDF,
-    PDF_TO_IMAGES,
-    COMPARE_PDFS,
-    OCR_SEARCHABLE,
-    QR_STUDIO,
-    BATCH_WIZARD,
-    MACRO_CHAINS
+enum class DesktopToolId(val displayTitle: String) {
+    MERGE("Merge PDFs"),
+    SPLIT_EXTRACT("Split PDF"),
+    PAGE_ORGANIZER("Page Organizer"),
+    CROP_TRIM("Crop & Resize"),
+    WATERMARK_NUMBERS("Page Numbers & Watermark"),
+    COMPRESS("Compress PDF"),
+    LOCK_UNLOCK("Password Protect"),
+    METADATA_PDFA_REPAIR("Clean & Archive"),
+    SIGN_MARKUP_REDACT("Edit, Sign & Redact"),
+    X509_SIGN("Digital Certificate Sign"),
+    FORMS_DESIGNER("Fillable Forms"),
+    COMMENTS_MANAGER("Comments"),
+    EXTRACT_CONVERT("Convert PDF"),
+    OFFICE_TO_PDF("Word & Clipboard to PDF"),
+    CREATE_PDF("Create Blank PDF"),
+    IMAGES_TO_PDF("Photos to PDF"),
+    PDF_TO_IMAGES("PDF to Images"),
+    COMPARE_PDFS("Compare Two PDFs"),
+    OCR_SEARCHABLE("Make Scans Searchable"),
+    QR_STUDIO("Create QR Code"),
+    BATCH_WIZARD("Batch Process"),
+    MACRO_CHAINS("Automated Workflows")
 }
 
 enum class CanvasOverlayMode {
@@ -255,6 +255,7 @@ class DesktopWorkspaceState(
     var searchMatches by mutableStateOf<List<PdfSearchMatch>>(emptyList())
     var isSearching by mutableStateOf(false)
     var statusMessage by mutableStateOf<String?>(null)
+    var lastOutputFile by mutableStateOf<File?>(null)
     var isLoadingPage by mutableStateOf(false)
 
     val activeTabUri: String?
@@ -337,27 +338,89 @@ class DesktopWorkspaceState(
     fun openFeedbackEmail() {
         val subject = java.net.URLEncoder.encode("SumitPDF Windows Feedback", "UTF-8").replace("+", "%20")
         val uri = java.net.URI("mailto:${DesktopLegalContent.SUPPORT_EMAIL}?subject=$subject")
-        runCatching {
-            if (java.awt.Desktop.isDesktopSupported()) {
+        val launched = runCatching {
+            if (java.awt.Desktop.isDesktopSupported() && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.MAIL)) {
                 java.awt.Desktop.getDesktop().mail(uri)
-                statusMessage = "Opened mail client for ${DesktopLegalContent.SUPPORT_EMAIL}"
+                true
+            } else {
+                false
             }
-        }.onFailure {
-            statusMessage = "Email: ${DesktopLegalContent.SUPPORT_EMAIL}"
+        }.getOrDefault(false)
+        if (launched) {
+            statusMessage = "Opened mail client for ${DesktopLegalContent.SUPPORT_EMAIL}"
+        } else {
+            copyToClipboard(DesktopLegalContent.SUPPORT_EMAIL)
+            statusMessage = "Copied support email: ${DesktopLegalContent.SUPPORT_EMAIL}"
         }
     }
 
     fun openGitHubIssues() {
-        updateChecker.openReleasePageInBrowser(DesktopLegalContent.GITHUB_ISSUES_URL)
+        if (!openExternalUrl(DesktopLegalContent.GITHUB_ISSUES_URL)) {
+            copyToClipboard(DesktopLegalContent.GITHUB_ISSUES_URL)
+            statusMessage = "Copied issues link to clipboard"
+        }
+    }
+
+    fun openExternalUrl(url: String): Boolean {
+        return runCatching {
+            if (java.awt.Desktop.isDesktopSupported() && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
+                java.awt.Desktop.getDesktop().browse(java.net.URI(url))
+                true
+            } else {
+                false
+            }
+        }.getOrDefault(false)
+    }
+
+    fun copyToClipboard(text: String) {
+        runCatching {
+            val selection = java.awt.datatransfer.StringSelection(text)
+            java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(selection, selection)
+        }
+    }
+
+    fun openOutputFile(file: File) {
+        if (!file.exists()) {
+            statusMessage = "File not found: ${file.name}"
+            return
+        }
+        if (file.isFile && file.extension.equals("pdf", ignoreCase = true)) {
+            openFile(file)
+        } else {
+            runCatching {
+                if (java.awt.Desktop.isDesktopSupported() && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.OPEN)) {
+                    java.awt.Desktop.getDesktop().open(file)
+                }
+            }.onFailure {
+                showInFolder(file)
+            }
+        }
+    }
+
+    fun showInFolder(file: File) {
+        runCatching {
+            val os = System.getProperty("os.name", "").lowercase()
+            if (os.contains("win")) {
+                if (file.isFile) {
+                    ProcessBuilder("explorer.exe", "/select,\"${file.absolutePath}\"").start()
+                } else {
+                    ProcessBuilder("explorer.exe", "\"${file.absolutePath}\"").start()
+                }
+            } else if (java.awt.Desktop.isDesktopSupported()) {
+                java.awt.Desktop.getDesktop().open(if (file.isDirectory) file else file.parentFile)
+            }
+        }.onFailure {
+            statusMessage = "Folder: ${file.parentFile?.absolutePath ?: file.absolutePath}"
+        }
     }
 
     fun exportDiagnosticsLog(outputFile: File) {
-        val version = System.getProperty("sumitpdf.version", "1.0.0")
+        val version = System.getProperty("sumitpdf.version", "1.1.0")
         val rt = Runtime.getRuntime()
         val usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)
         val maxMb = rt.maxMemory() / (1024 * 1024)
         val logText = buildString {
-            appendLine("=== SumitPDF Windows Diagnostics Log ===")
+            appendLine("=== SumitPDF Windows Error Report ===")
             appendLine("App Version: $version")
             appendLine("OS: ${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")})")
             appendLine("Java: ${System.getProperty("java.version")} (${System.getProperty("java.vendor")})")
@@ -370,7 +433,8 @@ class DesktopWorkspaceState(
         }
         outputFile.parentFile?.mkdirs()
         outputFile.writeText(logText)
-        statusMessage = "Exported diagnostics -> ${outputFile.name}"
+        lastOutputFile = outputFile
+        statusMessage = "Saved error report -> ${outputFile.name}"
     }
 
     private fun persistSettings() {
@@ -659,6 +723,7 @@ class DesktopWorkspaceState(
         val session = sessions[doc.uriString] ?: return
         scope.launch {
             session.saveCopy(targetFile.absolutePath).onSuccess {
+                lastOutputFile = targetFile
                 statusMessage = "Saved to ${targetFile.name}"
             }.onFailure { err ->
                 statusMessage = "Save failed: ${err.message}"
@@ -751,7 +816,7 @@ class DesktopWorkspaceState(
         scope.launch {
             session.addOutlineBookmark(title, doc.currentPage, doc.uriString).onSuccess { updated ->
                 tabStates[doc.uriString] = doc.copy(outline = updated)
-                statusMessage = "Added TOC bookmark '$title' at Page ${doc.currentPage + 1}"
+                statusMessage = "Added Contents bookmark '$title' at Page ${doc.currentPage + 1}"
             }
         }
     }
@@ -780,12 +845,20 @@ class DesktopWorkspaceState(
         recentFiles = listOf(item) + recentFiles.filterNot { it.uriString == state.uriString }.take(14)
     }
 
-    fun runToolJob(label: String, openOutputOnSuccess: File? = null, block: suspend () -> Result<String>) {
+    fun runToolJob(
+        label: String,
+        openOutputOnSuccess: File? = null,
+        outputTarget: File? = openOutputOnSuccess,
+        block: suspend () -> Result<String>
+    ) {
         scope.launch {
             isBusyTool = true
             statusMessage = "$label..."
             block().onSuccess { msg ->
                 statusMessage = msg
+                if (outputTarget != null && outputTarget.exists()) {
+                    lastOutputFile = outputTarget
+                }
                 if (openOutputOnSuccess != null && openOutputOnSuccess.exists()) {
                     openFile(openOutputOnSuccess)
                 }

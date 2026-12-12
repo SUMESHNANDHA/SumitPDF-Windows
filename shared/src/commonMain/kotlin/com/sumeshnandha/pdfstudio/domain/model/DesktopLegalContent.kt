@@ -9,9 +9,11 @@ object DesktopLegalContent {
     const val GITHUB_ISSUES_URL = "https://github.com/SUMESHNANDHA/SumitPDF-Windows/issues"
 
     val ABOUT_TEXT = """
-        $APP_NAME
+        $APP_NAME (v1.1.0)
         A fast, 100% offline PDF editor, OCR engine, and privacy toolkit for Windows. Zero ads, zero subscriptions, and zero cloud uploads.
 
+        Version: v1.1.0
+        License: MIT Open Source License
         Developer: $DEVELOPER
         Support: $SUPPORT_EMAIL
         Repository: $GITHUB_URL
@@ -38,8 +40,8 @@ object DesktopLegalContent {
         • Optional Tesseract OCR language pack downloads (tessdata_fast) from GitHub. You can alternatively import .traineddata files completely offline.
         • Optional "Check for Updates" querying GitHub Releases and opening the release page in your browser.
 
-        5. DIAGNOSTICS LOGS
-        If you click "Export Diagnostics Log", a local non-PII technical log (app version, OS, JVM memory, and technical status—never your document names or file contents) is saved for you to review before sharing with support.
+        5. ERROR REPORTS
+        If you click "Save Error Report", a local non-PII technical log (app version, OS, JVM memory, and technical status—never your document names or file contents) is saved for you to review before sharing with support.
 
         6. CONTACT
         Questions or feedback? Email $SUPPORT_EMAIL

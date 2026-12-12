@@ -19,6 +19,11 @@ dependencies {
     implementation(compose.materialIconsExtended)
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.pdfbox)
+    testImplementation(libs.junit)
+}
+
+tasks.register("desktopTest") {
+    dependsOn("test")
 }
 
 val rawAppVersion = providers.gradleProperty("appVersion").orElse("1.1.0").get()

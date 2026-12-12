@@ -1,13 +1,16 @@
 package com.sumeshnandha.pdfstudio.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.sumeshnandha.pdfstudio.domain.model.AppThemeMode
 
 data class ToolFamilyPair(
@@ -120,6 +123,14 @@ private val AmoledColorScheme = darkColorScheme(
     outlineVariant = DarkBorder
 )
 
+private val FluentShapes = Shapes(
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(8.dp),
+    large = RoundedCornerShape(12.dp),
+    extraLarge = RoundedCornerShape(12.dp)
+)
+
 @Composable
 fun PdfStudioTheme(
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
@@ -151,6 +162,7 @@ fun PdfStudioTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = PdfStudioTypography,
+            shapes = FluentShapes,
             content = content
         )
     }
