@@ -134,7 +134,7 @@ fun DesktopToolsPanel(state: DesktopWorkspaceState) {
                     state.activeTool = DesktopToolId.METADATA_PDFA_REPAIR
                 }
 
-                SectionLabel("UTILITIES & FOXIT EXTRAS")
+                SectionLabel("UTILITIES & PRO TOOLS")
                 ToolEntryCard("Watermark, Page # & Bates", "Headers, footers, Bates IDs", palette.combineArrange) {
                     state.activeTool = DesktopToolId.WATERMARK_NUMBERS
                 }
@@ -541,7 +541,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 ) { Text("Save Filled Form") }
             }
             HorizontalDivider()
-            Text("Form Designer (Foxit Extra):", style = MaterialTheme.typography.labelMedium)
+            Text("Form Field Designer:", style = MaterialTheme.typography.labelMedium)
             OutlinedButton(
                 onClick = {
                     state.overlayLabelText = "field_${System.currentTimeMillis() % 1000}"
