@@ -92,11 +92,19 @@ enum class LeftRailTab(val label: String) {
     BOOKMARKS("Bookmarks")
 }
 
-enum class InspectorSection(val label: String) {
-    INSPECT("Inspect"),
-    SEARCH("Find"),
-    TOOLS("Tools"),
+enum class RibbonTab(val label: String) {
+    HOME("Home"),
+    COMMENT_EDIT("Comment & Edit"),
+    ORGANIZE("Organize"),
+    CONVERT_OCR("Convert & OCR"),
+    PROTECT_BATCH("Protect & Batch"),
     SETTINGS("Settings")
+}
+
+enum class InspectorSection(val label: String) {
+    TOOL_OPTIONS("Options"),
+    INSPECT("Properties"),
+    SEARCH("Find")
 }
 
 data class TabDocumentState(
@@ -143,7 +151,9 @@ class DesktopWorkspaceState(
 
     var themeMode by mutableStateOf(savedSettings.themeMode)
     var showLeftRail by mutableStateOf(true)
-    var showRightInspector by mutableStateOf(true)
+    var showRightInspector by mutableStateOf(false)
+    var activeRibbonTab by mutableStateOf(RibbonTab.HOME)
+    var isHomeTabActive by mutableStateOf(true)
     var leftRailTab by mutableStateOf(LeftRailTab.THUMBNAILS)
     var inspectorSection by mutableStateOf(InspectorSection.INSPECT)
     var activeTool by mutableStateOf<DesktopToolId?>(null)
@@ -268,6 +278,7 @@ class DesktopWorkspaceState(
         val path = file.absolutePath
         val source = DocumentSource(uriOrPath = path, displayName = file.name)
         tabsManager.openTab(source, file.name)
+        isHomeTabActive = false
 
         scope.launch {
             isLoadingPage = true
@@ -308,12 +319,24 @@ class DesktopWorkspaceState(
 
     fun selectTab(uriString: String) {
         tabsManager.selectTab(uriString)
+        isHomeTabActive = false
         searchMatches = emptyList()
         renderActivePages()
     }
 
+    fun selectHomeTab() {
+        isHomeTabActive = true
+    }
+
+    fun openToolInInspector(toolId: DesktopToolId) {
+        activeTool = toolId
+        inspectorSection = InspectorSection.TOOL_OPTIONS
+        showRightInspector = true
+    }
+
     fun switchToNextTab(reverse: Boolean = false) {
         tabsManager.switchToNextTab(reverse)
+        isHomeTabActive = false
         searchMatches = emptyList()
         renderActivePages()
     }
@@ -324,8 +347,10 @@ class DesktopWorkspaceState(
         thumbnailCache.keys.filter { it.startsWith("$uriString#") }.forEach { thumbnailCache.remove(it) }
         val next = tabsManager.closeTab(uriString)
         if (next != null) {
+            isHomeTabActive = false
             renderActivePages()
         } else {
+            isHomeTabActive = true
             primaryPageBitmap = null
             secondaryPageBitmap = null
         }

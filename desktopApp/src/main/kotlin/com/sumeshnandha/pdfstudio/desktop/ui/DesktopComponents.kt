@@ -267,19 +267,42 @@ fun TabStripBar(state: DesktopWorkspaceState) {
     val activeUri by state.tabsManager.activeUri.collectAsState()
     val borderColor = LocalBorderColor.current
 
-    if (tabs.isEmpty()) return
-
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth().height(38.dp)
+        modifier = Modifier.fillMaxWidth().height(36.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            // Pinned Home / All Tools Tab
+            val homeSelected = state.isHomeTabActive
+            Surface(
+                color = if (homeSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+                border = if (homeSelected) BorderStroke(1.dp, borderColor) else null,
+                modifier = Modifier
+                    .height(30.dp)
+                    .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                    .clickable { state.selectHomeTab() }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Home / Tools",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (homeSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (homeSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
             tabs.forEach { tab ->
-                val selected = tab.uriString == activeUri
+                val selected = !state.isHomeTabActive && tab.uriString == activeUri
                 Surface(
                     color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
                     shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
@@ -719,51 +742,6 @@ fun CenterPdfCanvas(
                         }
                     }
                 }
-
-                // Bottom Floating Navigation & Zoom Pill
-                Surface(
-                    shape = CircleShape,
-                    shadowElevation = 6.dp,
-                    border = BorderStroke(1.dp, borderColor),
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        IconButton(onClick = { state.previousPage() }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Rounded.NavigateBefore, contentDescription = "Previous Page")
-                        }
-                        Text(
-                            text = "Page ${doc.currentPage + 1} / ${doc.pageCount}",
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                        IconButton(onClick = { state.nextPage() }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Rounded.NavigateNext, contentDescription = "Next Page")
-                        }
-
-                        VerticalDivider(modifier = Modifier.height(18.dp), color = borderColor)
-
-                        IconButton(onClick = { state.adjustZoom(-0.15f) }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Rounded.ZoomOut, contentDescription = "Zoom Out", modifier = Modifier.size(16.dp))
-                        }
-                        Text(
-                            text = "${(doc.zoomFactor * 100).roundToInt()}%",
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.clickable {
-                                panOffset = Offset.Zero
-                                state.resetZoom()
-                            }
-                        )
-                        IconButton(onClick = { state.adjustZoom(0.15f) }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Rounded.ZoomIn, contentDescription = "Zoom In", modifier = Modifier.size(16.dp))
-                        }
-                    }
-                }
             }
         }
     }
@@ -1025,77 +1003,147 @@ fun RightInspectorPanel(state: DesktopWorkspaceState) {
                     }
                 }
 
-                InspectorSection.TOOLS -> {
-                    DesktopToolsPanel(state)
-                }
+                InspectorSection.TOOL_OPTIONS -> {
+                    if (state.activeTool != null) {
+                        DesktopToolsPanel(state)
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("Workspace Settings", style = MaterialTheme.typography.titleMedium)
 
-                InspectorSection.SETTINGS -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text("Workspace Settings", style = MaterialTheme.typography.titleMedium)
+                            Text("Theme Mode", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            com.sumeshnandha.pdfstudio.domain.model.AppThemeMode.entries.forEach { mode ->
+                                OutlinedButton(
+                                    onClick = { state.setTheme(mode) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(if (state.themeMode == mode) "✓ ${mode.label}" else mode.label)
+                                }
+                            }
 
-                        Text("Theme Mode", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        com.sumeshnandha.pdfstudio.domain.model.AppThemeMode.entries.forEach { mode ->
+                            HorizontalDivider(color = borderColor)
+
                             OutlinedButton(
-                                onClick = { state.setTheme(mode) },
+                                onClick = { state.toggleWindowsHelloLock() },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(if (state.themeMode == mode) "✓ ${mode.label}" else mode.label)
+                                Text(if (state.windowsHelloLockEnabled) "✓ Windows Hello Lock: On" else "Windows Hello Lock: Off")
+                            }
+
+                            OutlinedButton(
+                                onClick = { state.toggleAskBeforeDownload() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (state.askBeforeDownload) "✓ Confirm OCR Downloads: On" else "Confirm OCR Downloads: Off")
+                            }
+
+                            OutlinedButton(
+                                onClick = { state.clearTemporaryCache() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Clear Temporary Cache")
+                            }
+
+                            OutlinedButton(
+                                onClick = { state.checkForUpdates() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Check for Updates (GitHub)")
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    val exePath = ProcessHandle.current().info().command().orElse("")
+                                    if (exePath.endsWith("SumitPDF.exe", ignoreCase = true)) {
+                                        state.runToolJob("Register .pdf Association") {
+                                            state.shellIntegration.registerPerUserPdfAssociation(exePath)
+                                                .map { "Registered SumitPDF for .pdf files" }
+                                        }
+                                    } else {
+                                        state.statusMessage = "Run from installed SumitPDF.exe to register .pdf association."
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Associate .pdf with SumitPDF")
                             }
                         }
-
-                        HorizontalDivider(color = borderColor)
-
-                        OutlinedButton(
-                            onClick = { state.toggleWindowsHelloLock() },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(if (state.windowsHelloLockEnabled) "✓ Windows Hello Lock: On" else "Windows Hello Lock: Off")
-                        }
-
-                        OutlinedButton(
-                            onClick = { state.toggleAskBeforeDownload() },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(if (state.askBeforeDownload) "✓ Confirm OCR Downloads: On" else "Confirm OCR Downloads: Off")
-                        }
-
-                        OutlinedButton(
-                            onClick = { state.clearTemporaryCache() },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Clear Temporary Cache")
-                        }
-
-                        OutlinedButton(
-                            onClick = { state.checkForUpdates() },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Check for Updates (GitHub)")
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                val exePath = ProcessHandle.current().info().command().orElse("")
-                                if (exePath.endsWith("SumitPDF.exe", ignoreCase = true)) {
-                                    state.runToolJob("Register .pdf Association") {
-                                        state.shellIntegration.registerPerUserPdfAssociation(exePath)
-                                            .map { "Registered SumitPDF for .pdf files" }
-                                    }
-                                } else {
-                                    state.statusMessage = "Run from installed SumitPDF.exe to register .pdf association."
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Associate .pdf with SumitPDF")
-                        }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun BottomStatusBar(state: DesktopWorkspaceState) {
+    val borderColor = LocalBorderColor.current
+    val doc = state.activeDoc
+
+    HorizontalDivider(color = borderColor)
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth().height(30.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (doc != null && !state.isHomeTabActive && !doc.isPasswordProtected) {
+                IconButton(onClick = { state.previousPage() }, modifier = Modifier.size(22.dp)) {
+                    Icon(Icons.Rounded.NavigateBefore, contentDescription = "Previous Page", modifier = Modifier.size(16.dp))
+                }
+                Text(
+                    text = "Page ${doc.currentPage + 1} of ${doc.pageCount}",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                IconButton(onClick = { state.nextPage() }, modifier = Modifier.size(22.dp)) {
+                    Icon(Icons.Rounded.NavigateNext, contentDescription = "Next Page", modifier = Modifier.size(16.dp))
+                }
+                VerticalDivider(modifier = Modifier.height(14.dp), color = borderColor)
+                Text(
+                    text = formatBytes(doc.fileSizeBytes),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text(
+                    text = "100% Offline • Local Only",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            state.statusMessage?.let { msg ->
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (doc != null && !state.isHomeTabActive && !doc.isPasswordProtected) {
+                VerticalDivider(modifier = Modifier.height(14.dp), color = borderColor)
+                IconButton(onClick = { state.adjustZoom(-0.15f) }, modifier = Modifier.size(22.dp)) {
+                    Icon(Icons.Rounded.ZoomOut, contentDescription = "Zoom Out", modifier = Modifier.size(15.dp))
+                }
+                Text(
+                    text = "${(doc.zoomFactor * 100).roundToInt()}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.clickable { state.resetZoom() }
+                )
+                IconButton(onClick = { state.adjustZoom(0.15f) }, modifier = Modifier.size(22.dp)) {
+                    Icon(Icons.Rounded.ZoomIn, contentDescription = "Zoom In", modifier = Modifier.size(15.dp))
                 }
             }
         }

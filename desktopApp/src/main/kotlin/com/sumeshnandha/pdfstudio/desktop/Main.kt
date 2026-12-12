@@ -26,11 +26,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.sumeshnandha.pdfstudio.desktop.ui.BottomStatusBar
 import com.sumeshnandha.pdfstudio.desktop.ui.CenterPdfCanvas
+import com.sumeshnandha.pdfstudio.desktop.ui.DesktopRibbonBar
+import com.sumeshnandha.pdfstudio.desktop.ui.HomeToolsDashboard
 import com.sumeshnandha.pdfstudio.desktop.ui.LeftDocumentRail
 import com.sumeshnandha.pdfstudio.desktop.ui.RightInspectorPanel
 import com.sumeshnandha.pdfstudio.desktop.ui.TabStripBar
-import com.sumeshnandha.pdfstudio.desktop.ui.TopWorkstationBar
 import com.sumeshnandha.pdfstudio.ui.theme.PdfStudioTheme
 import java.awt.FileDialog
 import java.awt.datatransfer.DataFlavor
@@ -141,7 +143,7 @@ fun main(args: Array<String>) = application {
                 }
             } else {
                 Column(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
-                    TopWorkstationBar(
+                    DesktopRibbonBar(
                         state = workspaceState,
                         onOpenFileClick = {
                             pickPdfFile(window)?.let { workspaceState.openFile(it) }
@@ -150,25 +152,42 @@ fun main(args: Array<String>) = application {
                             savePdfFile(workspaceState.activeDoc?.title, window)?.let {
                                 workspaceState.saveActiveCopy(it)
                             }
+                        },
+                        onSaveAnnotatedClick = { srcFile ->
+                            savePdfFile("${srcFile.nameWithoutExtension}_edited.pdf", window)?.let { out ->
+                                workspaceState.applyPendingOverlaysAndSave(out)
+                            }
                         }
                     )
                     TabStripBar(state = workspaceState)
 
                     Row(modifier = androidx.compose.ui.Modifier.weight(1f)) {
-                        if (workspaceState.showLeftRail) {
+                        if (workspaceState.showLeftRail && !workspaceState.isHomeTabActive) {
                             LeftDocumentRail(state = workspaceState)
                         }
-                        CenterPdfCanvas(
-                            state = workspaceState,
-                            onOpenFileClick = {
-                                pickPdfFile(window)?.let { workspaceState.openFile(it) }
-                            },
-                            modifier = androidx.compose.ui.Modifier.weight(1f)
-                        )
+                        if (workspaceState.isHomeTabActive) {
+                            HomeToolsDashboard(
+                                state = workspaceState,
+                                onOpenFileClick = {
+                                    pickPdfFile(window)?.let { workspaceState.openFile(it) }
+                                },
+                                modifier = androidx.compose.ui.Modifier.weight(1f)
+                            )
+                        } else {
+                            CenterPdfCanvas(
+                                state = workspaceState,
+                                onOpenFileClick = {
+                                    pickPdfFile(window)?.let { workspaceState.openFile(it) }
+                                },
+                                modifier = androidx.compose.ui.Modifier.weight(1f)
+                            )
+                        }
                         if (workspaceState.showRightInspector) {
                             RightInspectorPanel(state = workspaceState)
                         }
                     }
+
+                    BottomStatusBar(state = workspaceState)
                 }
             }
         }
