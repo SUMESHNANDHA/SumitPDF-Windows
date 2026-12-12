@@ -108,6 +108,7 @@ SumitPDF for Windows is released under the **[MIT License](LICENSE)**. All bundl
 
 ## Privacy, Security & Support
 
+- **User Manual:** Step-by-step guide for every tool and shortcut — read [USER_MANUAL.md](USER_MANUAL.md).
 - **Privacy:** 100% offline processing with zero analytics, zero ads, and zero document uploads. Read [PRIVACY.md](PRIVACY.md).
 - **Security:** Report security issues or malformed-PDF parser bugs privately via [SECURITY.md](SECURITY.md).
 - **Contributing:** PRs and bug reports are welcome—see [CONTRIBUTING.md](CONTRIBUTING.md).
