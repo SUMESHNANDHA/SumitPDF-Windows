@@ -76,10 +76,17 @@ fun main(args: Array<String>) = application {
         }.getOrNull()
     }
 
+    val activeTitle = workspaceState.activeDoc?.title
+    val windowTitle = if (workspaceState.isHomeTabActive || activeTitle.isNullOrBlank()) {
+        "SumitPDF"
+    } else {
+        "$activeTitle — SumitPDF"
+    }
+
     Window(
         onCloseRequest = ::exitApplication,
         state = windowState,
-        title = "SumitPDF — Offline Workspace",
+        title = windowTitle,
         icon = windowIcon,
         onPreviewKeyEvent = { event ->
             if (event.type != KeyEventType.KeyDown) return@Window false

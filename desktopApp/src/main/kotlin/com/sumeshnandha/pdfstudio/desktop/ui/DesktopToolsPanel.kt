@@ -673,6 +673,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 value = pwd,
                 onValueChange = { pwd = it },
                 label = { Text("Password") },
+                supportingText = if (pwd.isBlank()) ({ Text("Enter a password to protect files") }) else null,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -695,7 +696,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                         ).map { "Password protected -> ${out.name}" }
                     }
                 },
-                enabled = activeFile != null && pwd.isNotEmpty(),
+                enabled = activeFile != null && pwd.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Password Protect (256-bit)") }
             OutlinedButton(
@@ -708,7 +709,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                         }
                     }
                 },
-                enabled = activeFile != null && pwd.isNotEmpty(),
+                enabled = activeFile != null && pwd.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Remove Password") }
         }
@@ -1171,8 +1172,20 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
             var chainName by remember { mutableStateOf("Archival Clean & Shrink") }
             var selectedSteps by remember { mutableStateOf(listOf(MacroStepType.SANITIZE, MacroStepType.WATERMARK, MacroStepType.COMPRESS_1MB)) }
             var wmText by remember { mutableStateOf("CONFIDENTIAL") }
+            var macroPwd by remember { mutableStateOf("") }
+            val needsPwd = MacroStepType.PROTECT_AES256 in selectedSteps
             OutlinedTextField(value = chainName, onValueChange = { chainName = it }, label = { Text("Macro Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = wmText, onValueChange = { wmText = it }, label = { Text("Watermark (if enabled)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            if (needsPwd) {
+                OutlinedTextField(
+                    value = macroPwd,
+                    onValueChange = { macroPwd = it },
+                    label = { Text("Protection Password") },
+                    supportingText = if (macroPwd.isBlank()) ({ Text("Enter a password to protect files") }) else null,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             MacroStepType.entries.forEach { step ->
                 val active = step in selectedSteps
                 OutlinedButton(
@@ -1188,14 +1201,14 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 onClick = {
                     activeFile?.let { src ->
                         saveFile("Save Workflow Output", "${src.nameWithoutExtension}_workflow.pdf")?.let { out ->
-                            val chain = MacroChain(name = chainName, steps = selectedSteps, watermarkText = wmText)
+                            val chain = MacroChain(name = chainName, steps = selectedSteps, watermarkText = wmText, password = macroPwd)
                             state.runToolJob("Run Workflow '$chainName'", openOutputOnSuccess = out) {
                                 state.waveCEngine.runMacroChain(src, out, chain)
                             }
                         }
                     }
                 },
-                enabled = activeFile != null && selectedSteps.isNotEmpty(),
+                enabled = activeFile != null && selectedSteps.isNotEmpty() && (!needsPwd || macroPwd.isNotBlank()),
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Run Automated Workflow (${selectedSteps.size})") }
         }
@@ -1495,19 +1508,28 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = inDir != null && outDir != null,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Batch Watermark (CONFIDENTIAL)") }
+            var batchPwd by remember { mutableStateOf("") }
+            OutlinedTextField(
+                value = batchPwd,
+                onValueChange = { batchPwd = it },
+                label = { Text("Batch Protection Password") },
+                supportingText = if (batchPwd.isBlank()) ({ Text("Enter a password to protect files") }) else null,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
             OutlinedButton(
                 onClick = {
                     val i = inDir
                     val o = outDir
-                    if (i != null && o != null) {
-                        state.runToolJob("Batch Encrypt (AES-256)") {
-                            Result.success(state.batchRunner.runBatchProtect(i, o, "sumitpdf").summary)
+                    if (i != null && o != null && batchPwd.isNotBlank()) {
+                        state.runToolJob("Batch Encrypt (AES-256)", outputTarget = o) {
+                            Result.success(state.batchRunner.runBatchProtect(i, o, batchPwd).summary)
                         }
                     }
                 },
-                enabled = inDir != null && outDir != null,
+                enabled = inDir != null && outDir != null && batchPwd.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Batch Encrypt (pw: sumitpdf)") }
+            ) { Text("Password Protect Folder (256-bit)") }
         }
     }
 }

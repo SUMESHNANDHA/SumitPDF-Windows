@@ -165,7 +165,8 @@ data class TabDocumentState(
     val isNightFilter: Boolean = false,
     val outline: List<PdfOutlineItem> = emptyList(),
     val isPasswordProtected: Boolean = false,
-    val passwordError: String? = null
+    val passwordError: String? = null,
+    val pageDimensionsLabel: String = ""
 )
 
 class DesktopWorkspaceState(
@@ -574,6 +575,11 @@ class DesktopWorkspaceState(
         tabStates[doc.uriString] = doc.copy(zoomFactor = 1.0f)
     }
 
+    fun fitWidthZoom() {
+        val doc = activeDoc ?: return
+        tabStates[doc.uriString] = doc.copy(zoomFactor = 1.0f)
+    }
+
     fun rotate90() {
         val doc = activeDoc ?: return
         val nextRot = (doc.rotationDegrees + 90) % 360
@@ -786,6 +792,12 @@ class DesktopWorkspaceState(
             if (isReaderReflowMode) {
                 refreshReaderPageText()
             }
+            val dimLabel = session.getPageDimensionsLabel(doc.currentPage)
+            if (dimLabel.isNotEmpty() && tabStates[doc.uriString]?.pageDimensionsLabel != dimLabel) {
+                tabStates[doc.uriString]?.let { current ->
+                    tabStates[doc.uriString] = current.copy(pageDimensionsLabel = dimLabel)
+                }
+            }
             refreshLayersAndAttachments()
             isLoadingPage = false
         }
@@ -805,7 +817,13 @@ class DesktopWorkspaceState(
         val session = sessions[doc.uriString] ?: return
         scope.launch {
             session.setLayerVisibility(name, visible).onSuccess {
-                refreshLayersAndAttachments()
+                val dimLabel = session.getPageDimensionsLabel(doc.currentPage)
+            if (dimLabel.isNotEmpty() && tabStates[doc.uriString]?.pageDimensionsLabel != dimLabel) {
+                tabStates[doc.uriString]?.let { current ->
+                    tabStates[doc.uriString] = current.copy(pageDimensionsLabel = dimLabel)
+                }
+            }
+            refreshLayersAndAttachments()
                 renderActivePages()
             }
         }

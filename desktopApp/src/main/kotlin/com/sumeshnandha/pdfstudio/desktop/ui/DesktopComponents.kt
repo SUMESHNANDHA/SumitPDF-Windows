@@ -1507,26 +1507,15 @@ fun BottomStatusBar(state: DesktopWorkspaceState) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            Text(
+                text = "100% Offline • Local Only",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             if (doc != null && !state.isHomeTabActive && !doc.isPasswordProtected) {
-                IconButton(onClick = { state.previousPage() }, modifier = Modifier.size(22.dp)) {
-                    Icon(Icons.Rounded.NavigateBefore, contentDescription = "Previous Page", modifier = Modifier.size(16.dp))
-                }
-                Text(
-                    text = "Page ${doc.currentPage + 1} of ${doc.pageCount}",
-                    style = MaterialTheme.typography.labelMedium
-                )
-                IconButton(onClick = { state.nextPage() }, modifier = Modifier.size(22.dp)) {
-                    Icon(Icons.Rounded.NavigateNext, contentDescription = "Next Page", modifier = Modifier.size(16.dp))
-                }
                 VerticalDivider(modifier = Modifier.height(14.dp), color = borderColor)
                 Text(
                     text = formatBytes(doc.fileSizeBytes),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                Text(
-                    text = "100% Offline • Local Only",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1575,6 +1564,32 @@ fun BottomStatusBar(state: DesktopWorkspaceState) {
             }
 
             if (doc != null && !state.isHomeTabActive && !doc.isPasswordProtected) {
+                if (doc.pageDimensionsLabel.isNotEmpty()) {
+                    VerticalDivider(modifier = Modifier.height(14.dp), color = borderColor)
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(4.dp),
+                        border = BorderStroke(1.dp, borderColor)
+                    ) {
+                        Text(
+                            text = doc.pageDimensionsLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                VerticalDivider(modifier = Modifier.height(14.dp), color = borderColor)
+                IconButton(onClick = { state.previousPage() }, modifier = Modifier.size(22.dp)) {
+                    Icon(Icons.Rounded.NavigateBefore, contentDescription = "Previous Page", modifier = Modifier.size(16.dp))
+                }
+                Text(
+                    text = "Page ${doc.currentPage + 1} of ${doc.pageCount}",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                IconButton(onClick = { state.nextPage() }, modifier = Modifier.size(22.dp)) {
+                    Icon(Icons.Rounded.NavigateNext, contentDescription = "Next Page", modifier = Modifier.size(16.dp))
+                }
                 VerticalDivider(modifier = Modifier.height(14.dp), color = borderColor)
                 IconButton(onClick = { state.adjustZoom(-0.15f) }, modifier = Modifier.size(22.dp)) {
                     Icon(Icons.Rounded.ZoomOut, contentDescription = "Zoom Out", modifier = Modifier.size(15.dp))
@@ -1587,6 +1602,16 @@ fun BottomStatusBar(state: DesktopWorkspaceState) {
                 IconButton(onClick = { state.adjustZoom(0.15f) }, modifier = Modifier.size(22.dp)) {
                     Icon(Icons.Rounded.ZoomIn, contentDescription = "Zoom In", modifier = Modifier.size(15.dp))
                 }
+                Text(
+                    text = "Fit Width",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (kotlin.math.abs(doc.zoomFactor - 1.0f) < 0.02f) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (kotlin.math.abs(doc.zoomFactor - 1.0f) < 0.02f) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable { state.fitWidthZoom() }
+                        .padding(horizontal = 5.dp, vertical = 2.dp)
+                )
             }
         }
     }

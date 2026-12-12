@@ -305,8 +305,8 @@ class DesktopWaveCEngine(
                             MacroStepType.COMPRESS_1MB -> compression.compressPdf(current, next, 1024L * 1024L).getOrThrow()
                             MacroStepType.PDF_A -> manipulator.pdfToPdfA(current, next).getOrThrow()
                             MacroStepType.PROTECT_AES256 -> {
-                                val pwd = chain.password.ifEmpty { "sumitpdf" }
-                                manipulator.protectPdf(current, next, pwd, pwd, PdfPermissionOptions()).getOrThrow()
+                                require(chain.password.isNotBlank()) { "Enter a password to protect files" }
+                                manipulator.protectPdf(current, next, chain.password, chain.password, PdfPermissionOptions()).getOrThrow()
                             }
                         }
                         current = next

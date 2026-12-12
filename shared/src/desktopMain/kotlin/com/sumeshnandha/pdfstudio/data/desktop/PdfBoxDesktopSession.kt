@@ -131,6 +131,23 @@ class PdfBoxDesktopSession(
         }
     }
 
+    suspend fun getPageDimensionsLabel(pageIndex: Int): String =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val doc = document ?: return@runCatching ""
+                if (pageIndex !in 0 until doc.numberOfPages) return@runCatching ""
+                val box = doc.getPage(pageIndex).cropBox ?: doc.getPage(pageIndex).mediaBox
+                val wMm = kotlin.math.round(box.width * 25.4f / 72f).toInt()
+                val hMm = kotlin.math.round(box.height * 25.4f / 72f).toInt()
+                val (minSide, maxSide) = minOf(wMm, hMm) to maxOf(wMm, hMm)
+                when {
+                    minSide in 207..213 && maxSide in 294..300 -> "A4"
+                    minSide in 213..219 && maxSide in 276..282 -> "Letter"
+                    else -> "$wMm × $hMm mm"
+                }
+            }.getOrDefault("")
+        }
+
     suspend fun extractPageText(pageIndex: Int): Result<String> =
         withContext(Dispatchers.IO) {
             mutex.withLock {

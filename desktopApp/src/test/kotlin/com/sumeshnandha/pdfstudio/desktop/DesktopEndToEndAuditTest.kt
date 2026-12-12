@@ -8,6 +8,8 @@ import com.sumeshnandha.pdfstudio.domain.model.CompressionLevel
 import com.sumeshnandha.pdfstudio.domain.model.DesktopLegalContent
 import com.sumeshnandha.pdfstudio.domain.model.DocumentSource
 import com.sumeshnandha.pdfstudio.domain.model.ExportFormat
+import com.sumeshnandha.pdfstudio.domain.model.MacroChain
+import com.sumeshnandha.pdfstudio.domain.model.MacroStepType
 import com.sumeshnandha.pdfstudio.domain.model.PdfPermissionOptions
 import com.sumeshnandha.pdfstudio.domain.model.PlatformRect
 import com.sumeshnandha.pdfstudio.domain.model.WatermarkOptions
@@ -75,6 +77,21 @@ class DesktopEndToEndAuditTest {
         assertEquals(512000L, computeTargetSizeBytes("500", "KB"))
         assertEquals("500 KB", formatHumanSize(500L * 1024L))
         assertEquals("1.50 MB", formatHumanSize(1572864L))
+    }
+
+    @Test
+    fun `macro protect fails cleanly when password is blank`() = runBlocking {
+        val state = DesktopWorkspaceState()
+        val workDir = tempFolder.newFolder("macro_pwd_check")
+        val src = File(workDir, "src.pdf")
+        val out = File(workDir, "out.pdf")
+        assertTrue(state.manipulator.createRichTextPdf(src, "Title", "Body").isSuccess)
+
+        val chain = MacroChain(name = "Protect", steps = listOf(MacroStepType.PROTECT_AES256), password = "   ")
+        val res = state.waveCEngine.runMacroChain(src, out, chain)
+        assertTrue(res.isFailure)
+        assertTrue(res.exceptionOrNull()?.message?.contains("Enter a password") == true)
+        state.disposeAll()
     }
 
     @Test

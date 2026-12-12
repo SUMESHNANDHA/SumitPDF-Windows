@@ -237,6 +237,7 @@ fun DesktopRibbonBar(
                         Icon(
                             Icons.AutoMirrored.Rounded.ViewSidebar,
                             contentDescription = "Toggle Left Navigation Pane",
+                            tint = if (state.showLeftRail) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -250,6 +251,7 @@ fun DesktopRibbonBar(
                         Icon(
                             Icons.AutoMirrored.Rounded.ViewSidebar,
                             contentDescription = "Toggle Right Inspector Pane",
+                            tint = if (state.showRightInspector) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
                     }

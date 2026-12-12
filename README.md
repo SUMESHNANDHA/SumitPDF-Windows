@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/sumitpdf-banner.svg" alt="SumitPDF for Windows" width="880" />
+  <img src="docs/assets/sumitpdf-banner.svg" alt="SumitPDF for Windows" style="max-width: 100%; height: auto;" width="880" />
   <br /><br />
 
   [![Latest Release](https://img.shields.io/github/v/release/SUMESHNANDHA/SumitPDF-Windows?style=for-the-badge&color=0D9488)](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/latest)
@@ -30,7 +30,7 @@ Whether you need to read a long report in dark mode, sign a contract, turn a sca
 - **Read & View Comfortably:** Open multiple PDFs in browser-style tabs, compare two files side-by-side, switch to **Two-Page View**, **Dark Page Mode**, or **Easy Reading View**, and even have documents **Read Aloud**.
 - **Edit, Mark Up & Measure:** Highlight text, add sticky notes, draw shapes and arrows, insert images, add watermarks or headers/footers, and measure distances or areas on drawings.
 - **Organize Pages:** Reorder pages by dragging thumbnails, rotate, crop margins, make mixed pages uniform A4 size, merge multiple PDFs/images, or split a PDF into separate files.
-- **Recognize Text (OCR) & Convert:** Turn scanned documents into searchable PDFs offline, convert images/HTML/clipboard into PDFs, or export pages to images, plain text, HTML, and **Long-Term Archive (PDF/A)**.
+- **Recognize Text (OCR) & Convert:** Turn scanned documents into searchable PDFs offline, export PDFs to **Word (`.docx`)**, **Excel (`.xlsx`)**, images, plain text, HTML, and **Long-Term Archive (PDF/A)**, or convert photos and Office files into PDFs.
 - **Sign, Fill Forms & Protect:** Create and fill interactive forms, place handwritten or image signatures, sign with a `.pfx`/`.p12` digital certificate, **Password Protect** files with 256-bit encryption, permanently **Redact** sensitive text, and **Remove All Hidden Data**.
 - **Shrink & Batch Process:** Compress oversized PDFs to email-friendly targets (`< 1 MB`, `< 2 MB`, etc.), apply **Legal Numbering (Bates)**, and run **Automated Workflows** across entire folders of PDFs.
 
@@ -42,7 +42,7 @@ Choose the package that fits your workflow from the **[Latest GitHub Release](ht
 
 | Package | Best For | Direct Download |
 | :--- | :--- | :--- |
-| **Windows Installer (`.exe`)** | Standard per-user or system-wide install with Start Menu shortcuts & `.pdf` file association | [Download `SumitPDF-Setup-1.2.1-x64.exe`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.2.1/SumitPDF-Setup-1.2.1-x64.exe) |
+| **Windows Installer (`.exe`) — Recommended** | Standard per-user or system-wide install with Start Menu shortcuts & `.pdf` file association | [Download `SumitPDF-Setup-1.2.1-x64.exe`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.2.1/SumitPDF-Setup-1.2.1-x64.exe) |
 | **Enterprise MSI (`.msi`)** | IT deployment, Group Policy, and silent installs (`msiexec /i ... /qn`) | [Download `SumitPDF-1.2.1.msi`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.2.1/SumitPDF-1.2.1.msi) |
 | **Portable ZIP (`.zip`)** | USB drives or no-install use — keeps all settings & data inside `.\data\` | [Download `SumitPDF-Portable-1.2.1-x64.zip`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.2.1/SumitPDF-Portable-1.2.1-x64.zip) |
 | **Checksums** | Verify file integrity after downloading | [View `SHA256SUMS.txt`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.2.1/SHA256SUMS.txt) |
@@ -76,18 +76,15 @@ SumitPDF is built with **Kotlin Multiplatform** and **Compose Multiplatform Desk
 ### Build & Test Commands
 ```powershell
 # Run shared & desktop unit tests
-.\gradlew.bat :shared:desktopTest
+.\gradlew.bat :shared:desktopTest :desktopApp:desktopTest
 
 # Launch the desktop app locally
 .\gradlew.bat :desktopApp:run
 
-# Build the self-contained Windows app image (requires JDK 17+)
-.\gradlew.bat :desktopApp:createReleaseDistributable "-PappVersion=1.2.1"
+# Build the self-contained Windows app image & .msi installer
+.\gradlew.bat :desktopApp:createDistributable :desktopApp:packageMsi "-PappVersion=1.2.1"
 
-# Build the Windows .msi installer
-.\gradlew.bat :desktopApp:packageReleaseMsi "-PappVersion=1.2.1"
-
-# Build the Inno Setup .exe installer
+# Package the Inno Setup .exe installer (outputs dist\SumitPDF-Setup-1.2.1-x64.exe)
 iscc /DAppVersion=1.2.1 installer\setup.iss
 ```
 
