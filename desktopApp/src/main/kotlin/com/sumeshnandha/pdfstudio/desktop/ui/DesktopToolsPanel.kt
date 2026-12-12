@@ -554,43 +554,110 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
 
         DesktopToolId.COMPRESS -> {
             var level by remember { mutableStateOf(CompressionLevel.UNDER_1MB) }
-            var customKb by remember { mutableStateOf("750") }
+            var customValue by remember { mutableStateOf("1.5") }
+            var customUnit by remember { mutableStateOf("MB") }
+
+            val presetLabels = mapOf(
+                CompressionLevel.BALANCED to ("Balanced (Auto)" to "Smart shrink with sharp text"),
+                CompressionLevel.UNDER_500KB to ("Extra Small (< 500 KB)" to "For strict upload portals"),
+                CompressionLevel.UNDER_1MB to ("Email Friendly (< 1 MB)" to "Best for Gmail & Outlook"),
+                CompressionLevel.UNDER_2MB to ("Standard Share (< 2 MB)" to "Great quality & smaller size"),
+                CompressionLevel.UNDER_5MB to ("High Quality (< 5 MB)" to "Light compression for big files"),
+                CompressionLevel.CUSTOM to ("Custom Target Size" to "Pick your own MB or KB limit")
+            )
+
             CompressionLevel.entries.forEach { lvl ->
-                OutlinedButton(
-                    onClick = { level = lvl },
-                    modifier = Modifier.fillMaxWidth()
+                val selected = level == lvl
+                val (title, desc) = presetLabels[lvl] ?: (lvl.label to "")
+                Surface(
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else LocalBorderColor.current),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { level = lvl }
                 ) {
-                    Text(if (level == lvl) "✓ ${lvl.label}" else lvl.label)
+                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                        Text(
+                            text = if (selected) "✓ $title" else title,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                        )
+                        if (desc.isNotEmpty()) {
+                            Text(
+                                text = desc,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
             if (level == CompressionLevel.CUSTOM) {
-                OutlinedTextField(
-                    value = customKb,
-                    onValueChange = { customKb = it },
-                    label = { Text("Target Size (KB)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = customValue,
+                        onValueChange = { customValue = it },
+                        label = { Text("Target Size ($customUnit)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("MB", "KB").forEach { unit ->
+                            val activeUnit = customUnit == unit
+                            Surface(
+                                color = if (activeUnit) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(6.dp),
+                                border = BorderStroke(1.dp, if (activeUnit) MaterialTheme.colorScheme.primary else LocalBorderColor.current),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable {
+                                        if (customUnit != unit) {
+                                            customUnit = unit
+                                            customValue = if (unit == "MB") "1.5" else "500"
+                                        }
+                                    }
+                            ) {
+                                Text(
+                                    text = unit,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (activeUnit) FontWeight.SemiBold else FontWeight.Normal,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
             Button(
                 onClick = {
                     val src = activeFile ?: return@Button
                     val out = saveFile("Save Compressed PDF", "${src.nameWithoutExtension}_compressed.pdf") ?: return@Button
-                    val target = if (level == CompressionLevel.CUSTOM) (customKb.toLongOrNull() ?: 500L) * 1024L else level.targetBytes
+                    val target = if (level == CompressionLevel.CUSTOM) {
+                        computeTargetSizeBytes(customValue, customUnit)
+                    } else {
+                        level.targetBytes
+                    }
                     state.runToolJob("Compress PDF", openOutputOnSuccess = out) {
                         state.compressionAndCompare.compressPdf(src, out, target).map { rep ->
                             state.lastCompressionReport = rep
-                            "Saved ${rep.savingsPercent}% (${rep.compressedBytes / 1024} KB)"
+                            "Saved ${rep.savingsPercent}% (${formatHumanSize(rep.compressedBytes)})"
                         }
                     }
                 },
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Compress Active PDF") }
+            ) { Text("Compress PDF") }
 
             state.lastCompressionReport?.let { rep ->
                 Text(
-                    "Last: ${rep.originalBytes / 1024} KB → ${rep.compressedBytes / 1024} KB (${rep.savingsPercent}% saved)",
+                    "Last: ${formatHumanSize(rep.originalBytes)} → ${formatHumanSize(rep.compressedBytes)} (${rep.savingsPercent}% saved)",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -1509,3 +1576,21 @@ private fun saveFile(title: String, defaultName: String): File? =
 
 private fun pickFolder(title: String): File? =
     DesktopFileDialogs.pickFolder(title)
+
+internal fun computeTargetSizeBytes(amountText: String, unit: String): Long {
+    val parsed = amountText.trim().toDoubleOrNull()?.coerceAtLeast(0.05) ?: 1.0
+    return if (unit.equals("MB", ignoreCase = true)) {
+        (parsed * 1024.0 * 1024.0).toLong()
+    } else {
+        (parsed * 1024.0).toLong()
+    }
+}
+
+internal fun formatHumanSize(bytes: Long): String {
+    val kb = bytes / 1024.0
+    return if (kb >= 1024.0) {
+        "${"%.2f".format(kb / 1024.0)} MB"
+    } else {
+        "${bytes / 1024} KB"
+    }
+}

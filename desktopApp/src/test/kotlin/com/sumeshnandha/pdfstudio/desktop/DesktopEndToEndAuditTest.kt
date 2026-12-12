@@ -1,5 +1,7 @@
 package com.sumeshnandha.pdfstudio.desktop
 
+import com.sumeshnandha.pdfstudio.desktop.ui.computeTargetSizeBytes
+import com.sumeshnandha.pdfstudio.desktop.ui.formatHumanSize
 import com.sumeshnandha.pdfstudio.domain.model.AppThemeMode
 import com.sumeshnandha.pdfstudio.domain.model.BatesNumberOptions
 import com.sumeshnandha.pdfstudio.domain.model.CompressionLevel
@@ -57,9 +59,22 @@ class DesktopEndToEndAuditTest {
         state.setTheme(AppThemeMode.LIGHT)
         assertEquals(AppThemeMode.LIGHT, state.themeMode)
 
-        assertTrue(DesktopLegalContent.ABOUT_TEXT.contains("v1.2.0"))
+        assertTrue(DesktopLegalContent.ABOUT_TEXT.contains("v1.2.1"))
         assertTrue(DesktopLegalContent.ABOUT_TEXT.contains("MIT"))
+
+        state.updateSimpleMode(true)
+        assertTrue(state.isSimpleMode)
+        state.updateSimpleMode(false)
+        assertFalse(state.isSimpleMode)
         state.disposeAll()
+    }
+
+    @Test
+    fun `compress size helper supports MB and KB units accurately`() {
+        assertEquals(1572864L, computeTargetSizeBytes("1.5", "MB"))
+        assertEquals(512000L, computeTargetSizeBytes("500", "KB"))
+        assertEquals("500 KB", formatHumanSize(500L * 1024L))
+        assertEquals("1.50 MB", formatHumanSize(1572864L))
     }
 
     @Test

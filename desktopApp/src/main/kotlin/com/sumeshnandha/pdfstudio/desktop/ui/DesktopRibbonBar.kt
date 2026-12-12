@@ -187,6 +187,41 @@ fun DesktopRibbonBar(
 
                 Spacer(Modifier.weight(1f))
 
+                // Simple | Advanced Mode Toggle
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(1.dp, borderColor)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf(true to "Simple", false to "Advanced").forEach { (simple, label) ->
+                            val activeMode = state.isSimpleMode == simple
+                            Surface(
+                                color = if (activeMode) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                shape = RoundedCornerShape(4.dp),
+                                border = if (activeMode) BorderStroke(1.dp, borderColor) else null,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable { state.updateSimpleMode(simple) }
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (activeMode) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (activeMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.width(6.dp))
+
                 TextButton(onClick = { state.cycleTheme() }) {
                     Text(state.themeMode.label, style = MaterialTheme.typography.labelMedium)
                 }
@@ -428,20 +463,22 @@ fun DesktopRibbonBar(
                             state.overlayMode = CanvasOverlayMode.SHAPE_ARROW
                             state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT)
                         }
-                        RibbonToolButton(
-                            Icons.Rounded.Pentagon,
-                            "Polygon",
-                            palette.combineArrange,
-                            hasDoc,
-                            active = state.overlayMode == CanvasOverlayMode.SHAPE_POLYGON
-                        ) { state.overlayMode = CanvasOverlayMode.SHAPE_POLYGON }
-                        RibbonToolButton(
-                            Icons.Rounded.Cloud,
-                            "Cloud",
-                            palette.combineArrange,
-                            hasDoc,
-                            active = state.overlayMode == CanvasOverlayMode.SHAPE_CLOUD
-                        ) { state.overlayMode = CanvasOverlayMode.SHAPE_CLOUD }
+                        if (!state.isSimpleMode) {
+                            RibbonToolButton(
+                                Icons.Rounded.Pentagon,
+                                "Polygon",
+                                palette.combineArrange,
+                                hasDoc,
+                                active = state.overlayMode == CanvasOverlayMode.SHAPE_POLYGON
+                            ) { state.overlayMode = CanvasOverlayMode.SHAPE_POLYGON }
+                            RibbonToolButton(
+                                Icons.Rounded.Cloud,
+                                "Cloud",
+                                palette.combineArrange,
+                                hasDoc,
+                                active = state.overlayMode == CanvasOverlayMode.SHAPE_CLOUD
+                            ) { state.overlayMode = CanvasOverlayMode.SHAPE_CLOUD }
+                        }
                         RibbonToolButton(
                             Icons.AutoMirrored.Rounded.StickyNote2,
                             "Sticky Note",
@@ -462,37 +499,39 @@ fun DesktopRibbonBar(
                             state.overlayMode = CanvasOverlayMode.REDACT_BOX
                             state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT)
                         }
-                        RibbonDivider(borderColor)
-                        RibbonToolButton(
-                            Icons.Rounded.Straighten,
-                            "Distance",
-                            palette.combineArrange,
-                            hasDoc,
-                            active = state.overlayMode == CanvasOverlayMode.MEASURE_DISTANCE
-                        ) { state.overlayMode = CanvasOverlayMode.MEASURE_DISTANCE }
-                        RibbonToolButton(
-                            Icons.Rounded.SquareFoot,
-                            "Measure Area",
-                            palette.combineArrange,
-                            hasDoc,
-                            active = state.overlayMode == CanvasOverlayMode.MEASURE_AREA,
-                            tooltip = "Measure perimeter and area on page"
-                        ) { state.overlayMode = CanvasOverlayMode.MEASURE_AREA }
-                        if (state.activePolygonPoints.size >= 3) {
+                        if (!state.isSimpleMode) {
+                            RibbonDivider(borderColor)
                             RibbonToolButton(
-                                Icons.Rounded.CheckCircle,
-                                "Finish Shape",
-                                palette.shrinkProtect,
-                                hasDoc
-                            ) { state.finishPolygonOrArea() }
-                        }
-                        RibbonToolButton(Icons.Rounded.Comment, "Comments", palette.scanCreate, hasDoc) {
-                            state.refreshComments()
-                            state.openToolInInspector(DesktopToolId.COMMENTS_MANAGER)
-                        }
-                        RibbonToolButton(Icons.Rounded.DynamicForm, "Fillable Forms", palette.signCoral, hasDoc, tooltip = "Fill or create fillable form fields") {
-                            state.inspectActiveForms()
-                            state.openToolInInspector(DesktopToolId.FORMS_DESIGNER)
+                                Icons.Rounded.Straighten,
+                                "Distance",
+                                palette.combineArrange,
+                                hasDoc,
+                                active = state.overlayMode == CanvasOverlayMode.MEASURE_DISTANCE
+                            ) { state.overlayMode = CanvasOverlayMode.MEASURE_DISTANCE }
+                            RibbonToolButton(
+                                Icons.Rounded.SquareFoot,
+                                "Measure Area",
+                                palette.combineArrange,
+                                hasDoc,
+                                active = state.overlayMode == CanvasOverlayMode.MEASURE_AREA,
+                                tooltip = "Measure perimeter and area on page"
+                            ) { state.overlayMode = CanvasOverlayMode.MEASURE_AREA }
+                            if (state.activePolygonPoints.size >= 3) {
+                                RibbonToolButton(
+                                    Icons.Rounded.CheckCircle,
+                                    "Finish Shape",
+                                    palette.shrinkProtect,
+                                    hasDoc
+                                ) { state.finishPolygonOrArea() }
+                            }
+                            RibbonToolButton(Icons.Rounded.Comment, "Comments", palette.scanCreate, hasDoc) {
+                                state.refreshComments()
+                                state.openToolInInspector(DesktopToolId.COMMENTS_MANAGER)
+                            }
+                            RibbonToolButton(Icons.Rounded.DynamicForm, "Fillable Forms", palette.signCoral, hasDoc, tooltip = "Fill or create fillable form fields") {
+                                state.inspectActiveForms()
+                                state.openToolInInspector(DesktopToolId.FORMS_DESIGNER)
+                            }
                         }
                         val pendingCount = state.pendingTextEdits.size + state.pendingMarkups.size +
                             state.pendingInkStrokes.size +
@@ -531,15 +570,19 @@ fun DesktopRibbonBar(
                         RibbonToolButton(Icons.Rounded.Crop, "Crop & Resize", palette.combineArrange, hasDoc, tooltip = "Crop margins or make all pages A4 size") {
                             state.openToolInInspector(DesktopToolId.CROP_TRIM)
                         }
-                        RibbonToolButton(Icons.Rounded.LayersClear, "Lock Edits", palette.shrinkProtect, hasDoc, tooltip = "Make forms & signatures uneditable (Flatten)") {
-                            state.openToolInInspector(DesktopToolId.CROP_TRIM)
+                        if (!state.isSimpleMode) {
+                            RibbonToolButton(Icons.Rounded.LayersClear, "Lock Edits", palette.shrinkProtect, hasDoc, tooltip = "Make forms & signatures uneditable (Flatten)") {
+                                state.openToolInInspector(DesktopToolId.CROP_TRIM)
+                            }
                         }
                         RibbonDivider(borderColor)
                         RibbonToolButton(Icons.Rounded.WaterDrop, "Watermark", palette.combineArrange, hasDoc) {
                             state.openToolInInspector(DesktopToolId.WATERMARK_NUMBERS)
                         }
-                        RibbonToolButton(Icons.Rounded.FormatListNumbered, "Headers & Legal #", palette.combineArrange, hasDoc, tooltip = "Headers, footers, page numbers, and legal numbering (Bates)") {
-                            state.openToolInInspector(DesktopToolId.WATERMARK_NUMBERS)
+                        if (!state.isSimpleMode) {
+                            RibbonToolButton(Icons.Rounded.FormatListNumbered, "Headers & Legal #", palette.combineArrange, hasDoc, tooltip = "Headers, footers, page numbers, and legal numbering (Bates)") {
+                                state.openToolInInspector(DesktopToolId.WATERMARK_NUMBERS)
+                            }
                         }
                     }
 
@@ -570,7 +613,7 @@ fun DesktopRibbonBar(
                     }
 
                     RibbonTab.PROTECT_BATCH -> {
-                        RibbonGroup("Protect", borderColor) {
+                        RibbonGroup("Protect", borderColor, showDivider = !state.isSimpleMode) {
                             RibbonToolButton(Icons.Rounded.Compress, "Compress PDF", palette.shrinkProtect, hasDoc, tooltip = "Reduce file size (KB / MB)") {
                                 state.openToolInInspector(DesktopToolId.COMPRESS)
                             }
@@ -580,25 +623,29 @@ fun DesktopRibbonBar(
                             RibbonToolButton(Icons.Rounded.CleaningServices, "Clean & Archive", palette.shrinkProtect, hasDoc, tooltip = "Remove hidden data & archive (PDF/A)") {
                                 state.openToolInInspector(DesktopToolId.METADATA_PDFA_REPAIR)
                             }
-                            RibbonToolButton(Icons.Rounded.AutoFixHigh, "Repair Damaged PDF", palette.shrinkProtect, hasDoc, tooltip = "Fix corrupted or unreadable files") {
-                                state.openToolInInspector(DesktopToolId.METADATA_PDFA_REPAIR)
+                            if (!state.isSimpleMode) {
+                                RibbonToolButton(Icons.Rounded.AutoFixHigh, "Repair Damaged PDF", palette.shrinkProtect, hasDoc, tooltip = "Fix corrupted or unreadable files") {
+                                    state.openToolInInspector(DesktopToolId.METADATA_PDFA_REPAIR)
+                                }
                             }
                         }
-                        RibbonGroup("Tools", borderColor, showDivider = false) {
-                            RibbonToolButton(Icons.AutoMirrored.Rounded.CompareArrows, "Compare Two PDFs", palette.textViolet, hasDoc, tooltip = "Highlight differences side-by-side") {
-                                state.openToolInInspector(DesktopToolId.COMPARE_PDFS)
-                            }
-                            RibbonToolButton(Icons.Rounded.VerifiedUser, "Certificate Sign", palette.signCoral, hasDoc, tooltip = "Digital Certificate Sign (.pfx / .p12)") {
-                                state.openToolInInspector(DesktopToolId.X509_SIGN)
-                            }
-                            RibbonToolButton(Icons.Rounded.QrCode2, "Create QR Code", palette.scanCreate, true, tooltip = "Generate offline QR images") {
-                                state.openToolInInspector(DesktopToolId.QR_STUDIO)
-                            }
-                            RibbonToolButton(Icons.Rounded.Build, "Batch Process", palette.shrinkProtect, true, tooltip = "Run tools on entire folders") {
-                                state.openToolInInspector(DesktopToolId.BATCH_WIZARD)
-                            }
-                            RibbonToolButton(Icons.Rounded.PlayArrow, "Automated Workflows", palette.textViolet, hasDoc, tooltip = "Run multi-step automated sequences") {
-                                state.openToolInInspector(DesktopToolId.MACRO_CHAINS)
+                        if (!state.isSimpleMode) {
+                            RibbonGroup("Tools", borderColor, showDivider = false) {
+                                RibbonToolButton(Icons.AutoMirrored.Rounded.CompareArrows, "Compare Two PDFs", palette.textViolet, hasDoc, tooltip = "Highlight differences side-by-side") {
+                                    state.openToolInInspector(DesktopToolId.COMPARE_PDFS)
+                                }
+                                RibbonToolButton(Icons.Rounded.VerifiedUser, "Certificate Sign", palette.signCoral, hasDoc, tooltip = "Digital Certificate Sign (.pfx / .p12)") {
+                                    state.openToolInInspector(DesktopToolId.X509_SIGN)
+                                }
+                                RibbonToolButton(Icons.Rounded.QrCode2, "Create QR Code", palette.scanCreate, true, tooltip = "Generate offline QR images") {
+                                    state.openToolInInspector(DesktopToolId.QR_STUDIO)
+                                }
+                                RibbonToolButton(Icons.Rounded.Build, "Batch Process", palette.shrinkProtect, true, tooltip = "Run tools on entire folders") {
+                                    state.openToolInInspector(DesktopToolId.BATCH_WIZARD)
+                                }
+                                RibbonToolButton(Icons.Rounded.PlayArrow, "Automated Workflows", palette.textViolet, hasDoc, tooltip = "Run multi-step automated sequences") {
+                                    state.openToolInInspector(DesktopToolId.MACRO_CHAINS)
+                                }
                             }
                         }
                     }

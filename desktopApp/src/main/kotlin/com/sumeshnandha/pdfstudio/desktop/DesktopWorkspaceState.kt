@@ -205,6 +205,8 @@ class DesktopWorkspaceState(
     private var savedSettings by mutableStateOf(preferences.load())
     var windowsHelloLockEnabled by mutableStateOf(savedSettings.windowsHelloLockEnabled)
     var askBeforeDownload by mutableStateOf(savedSettings.askBeforeDownload)
+    var isSimpleMode by mutableStateOf(savedSettings.isSimpleMode)
+        private set
     var isLockedByHello by mutableStateOf(savedSettings.windowsHelloLockEnabled)
     var helloLockMessage by mutableStateOf<String?>(null)
     var installedOcrPacks by mutableStateOf(ocrLanguageManager.installedPackCodes())
@@ -287,6 +289,12 @@ class DesktopWorkspaceState(
     fun toggleAskBeforeDownload() {
         askBeforeDownload = !askBeforeDownload
         persistSettings()
+    }
+
+    fun updateSimpleMode(simple: Boolean) {
+        isSimpleMode = simple
+        persistSettings()
+        statusMessage = if (simple) "Simple Mode: showing essential tools" else "Advanced Mode: showing all 25+ tools"
     }
 
     fun unlockWithWindowsHello() {
@@ -415,7 +423,7 @@ class DesktopWorkspaceState(
     }
 
     fun exportDiagnosticsLog(outputFile: File) {
-        val version = System.getProperty("sumitpdf.version", "1.2.0")
+        val version = System.getProperty("sumitpdf.version", "1.2.1")
         val rt = Runtime.getRuntime()
         val usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)
         val maxMb = rt.maxMemory() / (1024 * 1024)
@@ -441,7 +449,8 @@ class DesktopWorkspaceState(
         val next = DesktopSettingsState(
             themeMode = themeMode,
             windowsHelloLockEnabled = windowsHelloLockEnabled,
-            askBeforeDownload = askBeforeDownload
+            askBeforeDownload = askBeforeDownload,
+            isSimpleMode = isSimpleMode
         )
         savedSettings = next
         preferences.save(next)

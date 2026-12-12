@@ -1343,6 +1343,13 @@ fun RightInspectorPanel(state: DesktopWorkspaceState) {
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     FluentSwitchRow(
+                                        title = "Simple Mode",
+                                        subtitle = "Show only essential everyday tools",
+                                        checked = state.isSimpleMode,
+                                        onCheckedChange = { state.updateSimpleMode(it) }
+                                    )
+                                    HorizontalDivider(color = borderColor)
+                                    FluentSwitchRow(
                                         title = "Windows Hello Lock",
                                         subtitle = "Require Windows sign-in on startup",
                                         checked = state.windowsHelloLockEnabled,

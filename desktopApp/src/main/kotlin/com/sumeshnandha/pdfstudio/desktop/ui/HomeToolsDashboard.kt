@@ -235,10 +235,28 @@ fun HomeToolsDashboard(
                 Triple("Automated Workflows", "Run multi-step sequences", "macro chain workflow automate") to (Icons.Rounded.PlayArrow to palette.textViolet to { state.openToolInInspector(DesktopToolId.MACRO_CHAINS) })
             )
         }
-        val filteredTools = remember(toolQuery, allToolEntries) {
+        val essentialTitles = remember {
+            setOf(
+                "Merge PDFs",
+                "Split PDF",
+                "Compress PDF",
+                "Make Scans Searchable",
+                "Convert PDF",
+                "Edit, Sign & Redact",
+                "Photos to PDF",
+                "Password Protect"
+            )
+        }
+        val filteredTools = remember(toolQuery, allToolEntries, state.isSimpleMode) {
             val q = toolQuery.trim().lowercase()
-            if (q.isEmpty()) allToolEntries else allToolEntries.filter { (meta, _) ->
-                meta.first.lowercase().contains(q) || meta.second.lowercase().contains(q) || meta.third.contains(q)
+            if (q.isNotEmpty()) {
+                allToolEntries.filter { (meta, _) ->
+                    meta.first.lowercase().contains(q) || meta.second.lowercase().contains(q) || meta.third.contains(q)
+                }
+            } else if (state.isSimpleMode) {
+                allToolEntries.filter { (meta, _) -> meta.first in essentialTitles }
+            } else {
+                allToolEntries
             }
         }
 
@@ -247,7 +265,14 @@ fun HomeToolsDashboard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("All Tools", style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(if (state.isSimpleMode && toolQuery.isBlank()) "Essential Tools" else "All Tools", style = MaterialTheme.typography.titleLarge)
+                if (state.isSimpleMode && toolQuery.isBlank()) {
+                    TextButton(onClick = { state.updateSimpleMode(false) }, shape = RoundedCornerShape(6.dp)) {
+                        Text("Show all ${allToolEntries.size} tools (Advanced)")
+                    }
+                }
+            }
             OutlinedTextField(
                 value = toolQuery,
                 onValueChange = { toolQuery = it },

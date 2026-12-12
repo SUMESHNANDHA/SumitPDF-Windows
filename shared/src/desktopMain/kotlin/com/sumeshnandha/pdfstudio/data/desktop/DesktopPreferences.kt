@@ -7,7 +7,8 @@ import java.util.Properties
 data class DesktopSettingsState(
     val themeMode: AppThemeMode = AppThemeMode.LIGHT,
     val windowsHelloLockEnabled: Boolean = false,
-    val askBeforeDownload: Boolean = true
+    val askBeforeDownload: Boolean = true,
+    val isSimpleMode: Boolean = false
 )
 
 class DesktopPreferences(
@@ -26,10 +27,12 @@ class DesktopPreferences(
         }.getOrDefault(AppThemeMode.LIGHT)
         val lock = props.getProperty("windows_hello_lock_enabled", "false").toBoolean()
         val ask = props.getProperty("ask_before_ocr_download", "true").toBoolean()
+        val simple = props.getProperty("is_simple_mode", "false").toBoolean()
         return DesktopSettingsState(
             themeMode = theme,
             windowsHelloLockEnabled = lock,
-            askBeforeDownload = ask
+            askBeforeDownload = ask,
+            isSimpleMode = simple
         )
     }
 
@@ -39,6 +42,7 @@ class DesktopPreferences(
             setProperty("app_theme_mode", state.themeMode.name)
             setProperty("windows_hello_lock_enabled", state.windowsHelloLockEnabled.toString())
             setProperty("ask_before_ocr_download", state.askBeforeDownload.toString())
+            setProperty("is_simple_mode", state.isSimpleMode.toString())
         }
         prefsFile.outputStream().use { props.store(it, "SumitPDF Desktop Preferences") }
     }
