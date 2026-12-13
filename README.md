@@ -110,11 +110,15 @@ iscc /DAppVersion=1.2.1 installer\setup.iss
 
 ## Code Signing Policy
 
-Official SumitPDF releases are built reproducibly from source on **GitHub Actions (`windows-latest`)** and reviewed by the project maintainer (`SUMESHNANDHA`). We are applying for free open-source Authenticode code signing through **SignPath Foundation**.
+Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
-Until code signing is active, official release binaries are unsigned, so Windows SmartScreen may show an *"Unknown publisher"* prompt on first launch:
-1. Verify your download against `SHA256SUMS.txt` from the [GitHub Release](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/latest) (`Get-FileHash <file> -Algorithm SHA256`).
-2. Click **More info → Run anyway** if SmartScreen appears.
+### Project Roles
+* **Committers and reviewers:** [Sumesh Nandha (`@SUMESHNANDHA`)](https://github.com/SUMESHNANDHA)
+* **Approvers:** [Sumesh Nandha (`@SUMESHNANDHA`)](https://github.com/SUMESHNANDHA)
+
+Release binaries are built exclusively via GitHub Actions from tagged commits in this repository. Only approved release workflows can submit artifacts for signing.
+
+> *Note:* Until SignPath signing is enabled on the release workflow, official binaries are unsigned—verify `SHA256SUMS.txt` (`Get-FileHash <file> -Algorithm SHA256`) and click **More info → Run anyway** if Windows SmartScreen appears.
 
 ---
 
