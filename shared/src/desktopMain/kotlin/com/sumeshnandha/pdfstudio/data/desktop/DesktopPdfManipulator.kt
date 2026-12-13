@@ -62,11 +62,16 @@ class DesktopPdfManipulator {
         withContext(Dispatchers.IO) {
             runCatching {
                 require(sourceFiles.size >= 2) { "Select at least 2 PDF files to merge." }
+                sourceFiles.forEach { f ->
+                    require(f.exists() && f.isFile && f.length() > 0L) {
+                        "${f.name} is empty (0 bytes) or not a valid PDF file."
+                    }
+                }
                 outputFile.parentFile?.mkdirs()
                 val merger = PDFMergerUtility()
                 merger.destinationFileName = outputFile.absolutePath
                 sourceFiles.forEach { merger.addSource(it) }
-                merger.mergeDocuments(MemoryUsageSetting.setupTempFileOnly())
+                merger.mergeDocuments(MemoryUsageSetting.setupMixed(64L * 1024L * 1024L))
             }
         }
 
@@ -644,6 +649,70 @@ class DesktopPdfManipulator {
                 }
                 doc.save(outputFile)
             }
+        }
+    }
+
+    suspend fun batchConvertImages(
+        imageFiles: List<File>,
+        outputDir: File,
+        targetFormat: String = "png",
+        maxWidthPx: Int? = null,
+        jpegQuality: Float = 0.85f
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(imageFiles.isNotEmpty()) { "Select at least one image." }
+            val fmt = targetFormat.lowercase().let { if (it == "jpeg") "jpg" else it }
+            require(fmt in setOf("png", "jpg", "webp")) { "Unsupported format: $targetFormat" }
+            if (fmt == "webp" && !ImageIO.getImageWritersByFormatName("webp").hasNext()) {
+                error("WebP encoding requires a WebP ImageIO plugin; please choose PNG or JPG.")
+            }
+            outputDir.mkdirs()
+            var count = 0
+            imageFiles.forEach { src ->
+                val loaded = ImageIO.read(src) ?: error("Could not read image: ${src.name}")
+                val resized = if (maxWidthPx != null && loaded.width > maxWidthPx) {
+                    val newH = ((loaded.height.toDouble() * maxWidthPx) / loaded.width).toInt().coerceAtLeast(1)
+                    val rgb = BufferedImage(maxWidthPx, newH, if (fmt == "png") BufferedImage.TYPE_INT_ARGB else BufferedImage.TYPE_INT_RGB)
+                    val g = rgb.createGraphics()
+                    try {
+                        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+                        g.drawImage(loaded, 0, 0, maxWidthPx, newH, null)
+                    } finally {
+                        g.dispose()
+                    }
+                    rgb
+                } else if (fmt == "jpg" && loaded.type != BufferedImage.TYPE_INT_RGB) {
+                    val rgb = BufferedImage(loaded.width, loaded.height, BufferedImage.TYPE_INT_RGB)
+                    val g = rgb.createGraphics()
+                    try {
+                        g.color = Color.WHITE
+                        g.fillRect(0, 0, loaded.width, loaded.height)
+                        g.drawImage(loaded, 0, 0, null)
+                    } finally {
+                        g.dispose()
+                    }
+                    rgb
+                } else {
+                    loaded
+                }
+                val outFile = File(outputDir, "${src.nameWithoutExtension}_converted.$fmt")
+                if (fmt == "jpg") {
+                    val writer = ImageIO.getImageWritersByFormatName("jpeg").next()
+                    val param = writer.defaultWriteParam.apply {
+                        compressionMode = javax.imageio.ImageWriteParam.MODE_EXPLICIT
+                        compressionQuality = jpegQuality.coerceIn(0.2f, 1.0f)
+                    }
+                    ImageIO.createImageOutputStream(outFile).use { ios ->
+                        writer.output = ios
+                        writer.write(null, javax.imageio.IIOImage(resized, null, null), param)
+                    }
+                    writer.dispose()
+                } else {
+                    ImageIO.write(resized, fmt, outFile)
+                }
+                count++
+            }
+            count
         }
     }
 

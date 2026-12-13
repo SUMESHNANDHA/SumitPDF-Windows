@@ -32,12 +32,12 @@ class DesktopIndexedCache(
             sourceFile.copyTo(cachedFile, overwrite = true)
         }
         cachedFile.setLastModified(System.currentTimeMillis())
-        trimIndexedCacheIfNeeded()
+        trimIndexedCacheIfNeeded(excludeFile = cachedFile)
         return hash to cachedFile
     }
 
-    fun trimIndexedCacheIfNeeded() {
-        val files = indexedDocsDir.listFiles()?.filter { it.isFile } ?: return
+    fun trimIndexedCacheIfNeeded(excludeFile: File? = null) {
+        val files = indexedDocsDir.listFiles()?.filter { it.isFile && it.absolutePath != excludeFile?.absolutePath } ?: return
         var total = files.sumOf { it.length() }
         if (total <= maxCacheBytes) return
         val sortedByOldest = files.sortedBy { it.lastModified() }

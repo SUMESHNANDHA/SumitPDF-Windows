@@ -1,4 +1,4 @@
-# SumitPDF for Windows — User Manual (`v1.2.1`)
+# SumitPDF for Windows — User Manual (`v1.3.0`)
 
 Welcome to **SumitPDF for Windows**, a fast, free, and **100% offline** PDF editor, reader, signer, OCR tool, and converter. Your documents never leave your PC.
 
@@ -8,7 +8,7 @@ Welcome to **SumitPDF for Windows**, a fast, free, and **100% offline** PDF edit
 
 Choose the version that suits you best:
 - **Windows Installer (`.exe`) — Recommended:** Installs SumitPDF for your user account (or system-wide), adds Start Menu shortcuts, and associates `.pdf` files.
-- **Enterprise MSI (`.msi`):** For IT administrators and silent deployment (`msiexec /i SumitPDF-1.2.1.msi /qn`).
+- **Enterprise MSI (`.msi`):** For IT administrators and silent deployment (`msiexec /i SumitPDF-1.3.0.msi /qn`).
 - **Portable ZIP (`.zip`):** No installation needed. Extract to any folder or USB drive—your settings and temporary data stay inside `.\data\`.
 
 > **First-time Windows SmartScreen note:** If Windows shows *"Windows protected your PC"*, click **More info → Run anyway** (or verify the file against `SHA256SUMS.txt`).

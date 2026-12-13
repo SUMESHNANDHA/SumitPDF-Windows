@@ -82,31 +82,6 @@ private val DarkColorScheme = darkColorScheme(
     onSecondary = Color(0xFF1E1B4B),
     secondaryContainer = IndigoContainerDark,
     onSecondaryContainer = Color(0xFFE0E7FF),
-    background = DarkBackground,
-    onBackground = DarkTextPrimary,
-    surface = DarkCard,
-    onSurface = DarkTextPrimary,
-    surfaceVariant = DarkSurfaceVariant,
-    onSurfaceVariant = DarkTextSecondary,
-    surfaceTint = Color.Transparent,
-    surfaceContainerLowest = DarkBackground,
-    surfaceContainerLow = DarkCard,
-    surfaceContainer = DarkCard,
-    surfaceContainerHigh = DarkSurfaceVariant,
-    surfaceContainerHighest = DarkSurfaceVariant,
-    outline = DarkBorder,
-    outlineVariant = DarkBorder
-)
-
-private val AmoledColorScheme = darkColorScheme(
-    primary = TealPrimaryDark,
-    onPrimary = Color(0xFF042F2E),
-    primaryContainer = TealContainerDark,
-    onPrimaryContainer = Color(0xFFCCFBF1),
-    secondary = IndigoAccentDark,
-    onSecondary = Color(0xFF1E1B4B),
-    secondaryContainer = IndigoContainerDark,
-    onSecondaryContainer = Color(0xFFE0E7FF),
     background = AmoledBackground,
     onBackground = DarkTextPrimary,
     surface = AmoledCard,
@@ -133,24 +108,12 @@ private val FluentShapes = Shapes(
 
 @Composable
 fun PdfStudioTheme(
-    themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    themeMode: AppThemeMode = AppThemeMode.LIGHT,
     content: @Composable () -> Unit
 ) {
-    val systemDark = isSystemInDarkTheme()
+    val isDark = themeMode == AppThemeMode.DARK
 
-    val resolvedMode = when (themeMode) {
-        AppThemeMode.SYSTEM -> if (systemDark) AppThemeMode.DARK else AppThemeMode.LIGHT
-        else -> themeMode
-    }
-
-    val isDark = resolvedMode != AppThemeMode.LIGHT
-
-    val colorScheme = when (resolvedMode) {
-        AppThemeMode.LIGHT -> LightColorScheme
-        AppThemeMode.DARK -> DarkColorScheme
-        AppThemeMode.AMOLED_BLACK -> AmoledColorScheme
-        AppThemeMode.SYSTEM -> LightColorScheme
-    }
+    val colorScheme = if (isDark) DarkColorScheme else LightColorScheme
 
     val borderColor = if (isDark) DarkBorder else LightBorder
     val toolPalette = if (isDark) DarkToolPalette else LightToolPalette

@@ -22,9 +22,10 @@ class DesktopPreferences(
         runCatching {
             prefsFile.inputStream().use { props.load(it) }
         }
-        val theme = runCatching {
-            AppThemeMode.valueOf(props.getProperty("app_theme_mode", AppThemeMode.LIGHT.name))
-        }.getOrDefault(AppThemeMode.LIGHT)
+        val theme = when (props.getProperty("app_theme_mode", AppThemeMode.LIGHT.name).uppercase()) {
+            "DARK", "AMOLED_BLACK" -> AppThemeMode.DARK
+            else -> AppThemeMode.LIGHT
+        }
         val lock = props.getProperty("windows_hello_lock_enabled", "false").toBoolean()
         val ask = props.getProperty("ask_before_ocr_download", "true").toBoolean()
         val simple = props.getProperty("is_simple_mode", "false").toBoolean()

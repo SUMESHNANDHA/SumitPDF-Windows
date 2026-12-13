@@ -86,13 +86,13 @@ enum class DesktopToolId(val displayTitle: String) {
     FORMS_DESIGNER("Fillable Forms"),
     COMMENTS_MANAGER("Comments"),
     EXTRACT_CONVERT("Convert PDF"),
-    OFFICE_TO_PDF("Word & Clipboard to PDF"),
+    OFFICE_TO_PDF("Files & Clipboard to PDF"),
     CREATE_PDF("Create Blank PDF"),
     IMAGES_TO_PDF("Photos to PDF"),
     PDF_TO_IMAGES("PDF to Images"),
     COMPARE_PDFS("Compare Two PDFs"),
     OCR_SEARCHABLE("Make Scans Searchable"),
-    QR_STUDIO("Create QR Code"),
+    QR_STUDIO("QR Code Studio"),
     BATCH_WIZARD("Batch Process"),
     MACRO_CHAINS("Automated Workflows")
 }
@@ -152,6 +152,12 @@ enum class LegalDialogType(val title: String) {
     LICENSES("Open-Source Licenses")
 }
 
+data class TextSelectionState(
+    val pageIndex: Int,
+    val rect: PlatformRect,
+    val text: String
+)
+
 data class TabDocumentState(
     val uriString: String,
     val title: String,
@@ -193,6 +199,7 @@ class DesktopWorkspaceState(
     var isVisualPageGridOpen by mutableStateOf(false)
     var activePolygonPoints by mutableStateOf<List<NormalizedPoint>>(emptyList())
     var selectedOverlayId by mutableStateOf<String?>(null)
+    var textSelection by mutableStateOf<TextSelectionState?>(null)
 
     var activeLayers by mutableStateOf<List<PdfLayerItem>>(emptyList())
     var activeAttachments by mutableStateOf<List<PdfAttachmentItem>>(emptyList())
@@ -268,12 +275,7 @@ class DesktopWorkspaceState(
         get() = activeTabUri?.let { tabStates[it] }
 
     fun cycleTheme() {
-        themeMode = when (themeMode) {
-            AppThemeMode.LIGHT -> AppThemeMode.DARK
-            AppThemeMode.DARK -> AppThemeMode.AMOLED_BLACK
-            AppThemeMode.AMOLED_BLACK -> AppThemeMode.LIGHT
-            AppThemeMode.SYSTEM -> AppThemeMode.DARK
-        }
+        themeMode = if (themeMode == AppThemeMode.LIGHT) AppThemeMode.DARK else AppThemeMode.LIGHT
         persistSettings()
     }
 
@@ -424,7 +426,7 @@ class DesktopWorkspaceState(
     }
 
     fun exportDiagnosticsLog(outputFile: File) {
-        val version = System.getProperty("sumitpdf.version", "1.2.1")
+        val version = System.getProperty("sumitpdf.version", "1.3.0")
         val rt = Runtime.getRuntime()
         val usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)
         val maxMb = rt.maxMemory() / (1024 * 1024)
@@ -1283,6 +1285,39 @@ class DesktopWorkspaceState(
                 }
                 .onFailure { statusMessage = "Could not inspect form fields: ${friendlyError(it, "Please try another PDF.")}" }
         }
+    }
+
+    fun clearTextSelection() {
+        textSelection = null
+    }
+
+    fun selectTextInRegion(pageIndex: Int, rect: PlatformRect) {
+        val doc = activeDoc ?: return
+        val session = sessions[doc.uriString] ?: return
+        scope.launch {
+            session.extractTextInNormalizedRect(pageIndex, rect).onSuccess { extracted ->
+                textSelection = TextSelectionState(
+                    pageIndex = pageIndex,
+                    rect = rect,
+                    text = extracted
+                )
+            }
+        }
+    }
+
+    fun applySelectionMarkup(type: MarkupType) {
+        val sel = textSelection ?: return
+        pendingMarkups = pendingMarkups + PdfTextMarkupItem(
+            id = "mk_${System.currentTimeMillis()}",
+            pageIndex = sel.pageIndex,
+            type = type,
+            normalizedX = sel.rect.left,
+            normalizedY = sel.rect.top,
+            normalizedWidth = (sel.rect.right - sel.rect.left).coerceAtLeast(0.02f),
+            normalizedHeight = (sel.rect.bottom - sel.rect.top).coerceAtLeast(0.015f)
+        )
+        statusMessage = "Added ${type.name.lowercase()} on Page ${sel.pageIndex + 1} — click Apply & Save."
+        textSelection = null
     }
 
     fun disposeAll() {

@@ -22,6 +22,7 @@ import org.apache.pdfbox.printing.PDFPageable
 import org.apache.pdfbox.rendering.ImageType
 import org.apache.pdfbox.rendering.PDFRenderer
 import org.apache.pdfbox.text.PDFTextStripper
+import org.apache.pdfbox.text.PDFTextStripperByArea
 import java.awt.Graphics2D
 import java.awt.geom.AffineTransform
 import java.awt.image.BufferedImage
@@ -147,6 +148,30 @@ class PdfBoxDesktopSession(
                 }
             }.getOrDefault("")
         }
+
+    suspend fun extractTextInNormalizedRect(
+        pageIndex: Int,
+        rect: com.sumeshnandha.pdfstudio.domain.model.PlatformRect
+    ): Result<String> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                val doc = document ?: error("No PDF document open")
+                require(pageIndex in 0 until doc.numberOfPages) { "Page index out of bounds: $pageIndex" }
+                val page = doc.getPage(pageIndex)
+                val box = page.cropBox ?: page.mediaBox
+                val x = rect.left.coerceIn(0f, 1f) * box.width
+                val y = rect.top.coerceIn(0f, 1f) * box.height
+                val w = (rect.right - rect.left).coerceIn(0.01f, 1f) * box.width
+                val h = (rect.bottom - rect.top).coerceIn(0.01f, 1f) * box.height
+                val stripper = PDFTextStripperByArea().apply {
+                    sortByPosition = true
+                    addRegion("sel", java.awt.geom.Rectangle2D.Float(x, y, w, h))
+                    extractRegions(page)
+                }
+                stripper.getTextForRegion("sel").trim()
+            }
+        }
+    }
 
     suspend fun extractPageText(pageIndex: Int): Result<String> =
         withContext(Dispatchers.IO) {

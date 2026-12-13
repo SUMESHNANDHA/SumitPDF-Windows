@@ -19,10 +19,38 @@ import javax.xml.parsers.DocumentBuilderFactory
 class DesktopDocToPdfConverter(
     private val manipulator: DesktopPdfManipulator = DesktopPdfManipulator()
 ) {
-    suspend fun convertFileToPdf(sourceFile: File, outputPdf: File): Result<Int> =
+    fun isEncryptedOrDrmProtected(sourceFile: File): Boolean {
+        if (!sourceFile.exists() || !sourceFile.isFile) return false
+        val ext = sourceFile.extension.lowercase()
+        if (ext in setOf("docx", "xlsx", "pptx")) {
+            val header = ByteArray(8)
+            val read = runCatching {
+                sourceFile.inputStream().use { it.read(header) }
+            }.getOrDefault(0)
+            // Encrypted OOXML files are wrapped in an OLE2 Compound Document (D0 CF 11 E0 A1 B1 1A E1)
+            val ole2Magic = byteArrayOf(0xD0.toByte(), 0xCF.toByte(), 0x11, 0xE0.toByte(), 0xA1.toByte(), 0xB1.toByte(), 0x1A, 0xE1.toByte())
+            if (read == 8 && header.contentEquals(ole2Magic)) return true
+            val hasEncryptedEntry = runCatching {
+                ZipFile(sourceFile).use { zip ->
+                    zip.getEntry("EncryptedPackage") != null || zip.getEntry("EncryptionInfo") != null
+                }
+            }.getOrDefault(false)
+            if (hasEncryptedEntry) return true
+        }
+        return false
+    }
+
+    suspend fun convertFileToPdf(
+        sourceFile: File,
+        outputPdf: File,
+        landscapeOverride: Boolean? = null
+    ): Result<Int> =
         withContext(Dispatchers.IO) {
             runCatching {
                 require(sourceFile.exists() && sourceFile.isFile) { "File not found: ${sourceFile.name}" }
+                if (isEncryptedOrDrmProtected(sourceFile)) {
+                    error("This file is encrypted or DRM-protected. Remove protection in its original app before converting.")
+                }
                 val ext = sourceFile.extension.lowercase()
                 val title = sourceFile.nameWithoutExtension
                 val bodyText = when (ext) {
@@ -36,7 +64,7 @@ class DesktopDocToPdfConverter(
                     "pptx" -> extractPptxText(sourceFile)
                     else -> error("Unsupported format '.$ext'. Supported: docx, xlsx, pptx, html, csv, md, txt.")
                 }
-                val isLandscape = ext in setOf("xlsx", "csv", "pptx")
+                val isLandscape = landscapeOverride ?: (ext in setOf("xlsx", "csv", "pptx"))
                 writePaginatedTextPdf(outputPdf, title, bodyText, landscape = isLandscape)
             }
         }

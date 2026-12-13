@@ -706,6 +706,8 @@ fun CenterPdfCanvas(
 
             else -> {
                 var activeInkPoints by remember(doc.currentPage) { mutableStateOf<List<NormalizedPoint>>(emptyList()) }
+                var dragSelStart by remember(doc.currentPage) { mutableStateOf<NormalizedPoint?>(null) }
+                var dragSelEnd by remember(doc.currentPage) { mutableStateOf<NormalizedPoint?>(null) }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -776,16 +778,25 @@ fun CenterPdfCanvas(
                                                 var resizing = false
                                                 detectDragGestures(
                                                     onDragStart = { start ->
+                                                        state.clearTextSelection()
                                                         val nx = (start.x / size.width.toFloat()).coerceIn(0f, 1f)
                                                         val ny = (start.y / size.height.toFloat()).coerceIn(0f, 1f)
                                                         state.selectOverlayAt(nx, ny)
                                                         val selId = state.selectedOverlayId
-                                                        val selSig = state.pendingAnnotations.filterIsInstance<com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem.SignatureStamp>().firstOrNull { it.id == selId }
-                                                        val selEdit = state.pendingTextEdits.firstOrNull { it.id == selId }
-                                                        resizing = (selSig != null && kotlin.math.abs(nx - (selSig.normalizedX + selSig.normalizedWidth)) < 0.03f &&
-                                                            kotlin.math.abs(ny - (selSig.normalizedY + selSig.normalizedHeight)) < 0.03f) ||
-                                                            (selEdit != null && kotlin.math.abs(nx - (selEdit.normalizedX + selEdit.normalizedWidth)) < 0.03f &&
-                                                                kotlin.math.abs(ny - (selEdit.normalizedY + selEdit.normalizedHeight)) < 0.03f)
+                                                        if (selId == null) {
+                                                            val pt = NormalizedPoint(nx, ny)
+                                                            dragSelStart = pt
+                                                            dragSelEnd = pt
+                                                        } else {
+                                                            dragSelStart = null
+                                                            dragSelEnd = null
+                                                            val selSig = state.pendingAnnotations.filterIsInstance<com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem.SignatureStamp>().firstOrNull { it.id == selId }
+                                                            val selEdit = state.pendingTextEdits.firstOrNull { it.id == selId }
+                                                            resizing = (selSig != null && kotlin.math.abs(nx - (selSig.normalizedX + selSig.normalizedWidth)) < 0.03f &&
+                                                                kotlin.math.abs(ny - (selSig.normalizedY + selSig.normalizedHeight)) < 0.03f) ||
+                                                                (selEdit != null && kotlin.math.abs(nx - (selEdit.normalizedX + selEdit.normalizedWidth)) < 0.03f &&
+                                                                    kotlin.math.abs(ny - (selEdit.normalizedY + selEdit.normalizedHeight)) < 0.03f)
+                                                        }
                                                     },
                                                     onDrag = { change, dragAmount ->
                                                         if (state.selectedOverlayId != null) {
@@ -797,7 +808,35 @@ fun CenterPdfCanvas(
                                                             } else {
                                                                 state.moveSelectedOverlayBy(dx, dy)
                                                             }
+                                                        } else if (dragSelStart != null) {
+                                                            change.consume()
+                                                            dragSelEnd = NormalizedPoint(
+                                                                (change.position.x / size.width.toFloat()).coerceIn(0f, 1f),
+                                                                (change.position.y / size.height.toFloat()).coerceIn(0f, 1f)
+                                                            )
                                                         }
+                                                    },
+                                                    onDragEnd = {
+                                                        val s = dragSelStart
+                                                        val e = dragSelEnd
+                                                        dragSelStart = null
+                                                        dragSelEnd = null
+                                                        if (s != null && e != null) {
+                                                            val left = minOf(s.x, e.x)
+                                                            val top = minOf(s.y, e.y)
+                                                            val right = maxOf(s.x, e.x)
+                                                            val bottom = maxOf(s.y, e.y)
+                                                            if (right - left > 0.015f || bottom - top > 0.012f) {
+                                                                state.selectTextInRegion(
+                                                                    doc.currentPage,
+                                                                    com.sumeshnandha.pdfstudio.domain.model.PlatformRect(left, top, right, bottom)
+                                                                )
+                                                            }
+                                                        }
+                                                    },
+                                                    onDragCancel = {
+                                                        dragSelStart = null
+                                                        dragSelEnd = null
                                                     }
                                                 )
                                             }
@@ -813,6 +852,31 @@ fun CenterPdfCanvas(
 
                                     Canvas(modifier = Modifier.fillMaxSize()) {
                                         val page = doc.currentPage
+                                        // Live drag selection or active text selection box
+                                        val liveStart = dragSelStart
+                                        val liveEnd = dragSelEnd
+                                        if (liveStart != null && liveEnd != null) {
+                                            val lx = minOf(liveStart.x, liveEnd.x) * size.width
+                                            val ly = minOf(liveStart.y, liveEnd.y) * size.height
+                                            val lw = kotlin.math.abs(liveEnd.x - liveStart.x) * size.width
+                                            val lh = kotlin.math.abs(liveEnd.y - liveStart.y) * size.height
+                                            drawRect(
+                                                color = Color(0xFF0D9488).copy(alpha = 0.20f),
+                                                topLeft = Offset(lx, ly),
+                                                size = androidx.compose.ui.geometry.Size(lw, lh)
+                                            )
+                                        }
+                                        state.textSelection?.takeIf { it.pageIndex == page }?.let { sel ->
+                                            val lx = sel.rect.left * size.width
+                                            val ly = sel.rect.top * size.height
+                                            val lw = (sel.rect.right - sel.rect.left) * size.width
+                                            val lh = (sel.rect.bottom - sel.rect.top) * size.height
+                                            drawRect(
+                                                color = Color(0xFF0D9488).copy(alpha = 0.24f),
+                                                topLeft = Offset(lx, ly),
+                                                size = androidx.compose.ui.geometry.Size(lw, lh)
+                                            )
+                                        }
                                         state.pendingMarkups.filter { it.pageIndex == page }.forEach { m ->
                                             val lx = m.normalizedX * size.width
                                             val ly = m.normalizedY * size.height
@@ -976,6 +1040,61 @@ fun CenterPdfCanvas(
                                                 radius = 5f,
                                                 center = Offset(st.x * size.width, st.y * size.height)
                                             )
+                                        }
+                                    }
+
+                                    state.textSelection?.takeIf { it.pageIndex == doc.currentPage }?.let { sel ->
+                                        val pageWidthDp = 680f * ratio
+                                        val barX = (sel.rect.left * pageWidthDp).coerceIn(8f, (pageWidthDp - 270f).coerceAtLeast(8f))
+                                        val barY = (sel.rect.top * 680f - 42f).coerceAtLeast(6f)
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.surface,
+                                            shape = RoundedCornerShape(8.dp),
+                                            shadowElevation = 6.dp,
+                                            border = BorderStroke(1.dp, borderColor),
+                                            modifier = Modifier.offset(x = barX.dp, y = barY.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                TextButton(
+                                                    onClick = {
+                                                        if (sel.text.isNotEmpty()) {
+                                                            state.copyToClipboard(sel.text)
+                                                            state.statusMessage = "Copied selected text"
+                                                        } else {
+                                                            state.statusMessage = "No selectable text in region"
+                                                        }
+                                                        state.clearTextSelection()
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                                ) { Text("Copy", style = MaterialTheme.typography.labelMedium) }
+                                                TextButton(
+                                                    onClick = { state.applySelectionMarkup(com.sumeshnandha.pdfstudio.domain.model.MarkupType.HIGHLIGHT) },
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                                ) { Text("Highlight", style = MaterialTheme.typography.labelMedium) }
+                                                TextButton(
+                                                    onClick = { state.applySelectionMarkup(com.sumeshnandha.pdfstudio.domain.model.MarkupType.UNDERLINE) },
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                                ) { Text("Underline", style = MaterialTheme.typography.labelMedium) }
+                                                TextButton(
+                                                    onClick = {
+                                                        val q = sel.text.trim().take(64)
+                                                        if (q.isNotEmpty()) {
+                                                            state.searchQuery = q
+                                                            state.inspectorSection = InspectorSection.SEARCH
+                                                            state.showRightInspector = true
+                                                            state.runSearch(q)
+                                                        } else {
+                                                            state.statusMessage = "No selectable text to search"
+                                                        }
+                                                        state.clearTextSelection()
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                                ) { Text("Find in PDF", style = MaterialTheme.typography.labelMedium) }
+                                            }
                                         }
                                     }
                                 }
@@ -1290,7 +1409,7 @@ fun RightInspectorPanel(state: DesktopWorkspaceState) {
                                 .padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            // 1. Appearance (3-segment selector)
+                            // 1. Appearance (2-segment Light | Dark selector)
                             Text("Appearance", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceVariant,
@@ -1304,8 +1423,7 @@ fun RightInspectorPanel(state: DesktopWorkspaceState) {
                                 ) {
                                     listOf(
                                         com.sumeshnandha.pdfstudio.domain.model.AppThemeMode.LIGHT to "Light",
-                                        com.sumeshnandha.pdfstudio.domain.model.AppThemeMode.DARK to "Dark",
-                                        com.sumeshnandha.pdfstudio.domain.model.AppThemeMode.AMOLED_BLACK to "AMOLED"
+                                        com.sumeshnandha.pdfstudio.domain.model.AppThemeMode.DARK to "Dark"
                                     ).forEach { (mode, shortLabel) ->
                                         val selected = state.themeMode == mode
                                         Surface(

@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -145,7 +148,7 @@ fun DesktopToolsPanel(state: DesktopWorkspaceState) {
                 ToolEntryCard("Compare Two PDFs", "Highlight differences side-by-side", palette.textViolet) {
                     state.activeTool = DesktopToolId.COMPARE_PDFS
                 }
-                ToolEntryCard("Create QR Code", "Generate offline QR images", palette.scanCreate) {
+                ToolEntryCard("QR Code Studio", "Generate offline QR images", palette.scanCreate) {
                     state.activeTool = DesktopToolId.QR_STUDIO
                 }
                 ToolEntryCard("Batch Process", "Run tools on entire folders", palette.shrinkProtect) {
@@ -644,10 +647,11 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                     } else {
                         level.targetBytes
                     }
-                    state.runToolJob("Compress PDF", openOutputOnSuccess = out) {
+                    val jobLabel = if (target != null) "Sampling 2 pages & compressing PDF" else "Compress PDF"
+                    state.runToolJob(jobLabel, openOutputOnSuccess = out) {
                         state.compressionAndCompare.compressPdf(src, out, target).map { rep ->
                             state.lastCompressionReport = rep
-                            "Saved ${rep.savingsPercent}% (${formatHumanSize(rep.compressedBytes)})"
+                            "Compressed: ${formatHumanSize(rep.originalBytes)} → ${formatHumanSize(rep.compressedBytes)} (${rep.savingsPercent}% smaller)"
                         }
                     }
                 },
@@ -656,11 +660,26 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
             ) { Text("Compress PDF") }
 
             state.lastCompressionReport?.let { rep ->
-                Text(
-                    "Last: ${formatHumanSize(rep.originalBytes)} → ${formatHumanSize(rep.compressedBytes)} (${rep.savingsPercent}% saved)",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            "Before → After: ${formatHumanSize(rep.originalBytes)} → ${formatHumanSize(rep.compressedBytes)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            "${rep.savingsPercent}% size reduction",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
             }
         }
 
@@ -841,17 +860,27 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 }
             }
             HorizontalDivider()
-            Text("Dynamic Date Stamps:", style = MaterialTheme.typography.labelMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            Text("Dynamic Date & Status Stamps:", style = MaterialTheme.typography.labelMedium)
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 val today = java.time.LocalDate.now().toString()
-                listOf("APPROVED • $today", "PAID • $today").forEach { preset ->
+                listOf(
+                    "APPROVED" to "APPROVED — $today",
+                    "CONFIDENTIAL" to "CONFIDENTIAL — $today",
+                    "DRAFT" to "DRAFT — $today",
+                    "PAID" to "PAID — $today",
+                    "DATE" to today
+                ).forEach { (chipLabel, stampText) ->
                     OutlinedButton(
                         onClick = {
-                            state.overlayLabelText = preset
+                            state.overlayLabelText = stampText
                             state.overlayMode = CanvasOverlayMode.STAMP
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text(preset.substringBefore(" ")) }
+                        }
+                    ) { Text(chipLabel) }
                 }
             }
             HorizontalDivider()
@@ -1137,18 +1166,51 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
         }
 
         DesktopToolId.OFFICE_TO_PDF -> {
+            var orientationOverride by remember { mutableStateOf<Boolean?>(null) } // null = Auto
+            var drmWarning by remember { mutableStateOf<String?>(null) }
             Text(
                 "Convert .docx, .xlsx, .pptx, .html, .csv, .md, or .txt to PDF offline:",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Text("Page Orientation (Auto: Landscape for Excel/PPT/CSV)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf(null to "Auto", false to "Portrait", true to "Landscape").forEach { (overrideVal, label) ->
+                    val selected = orientationOverride == overrideVal
+                    OutlinedButton(
+                        onClick = { orientationOverride = overrideVal },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(if (selected) "✓ $label" else label) }
+                }
+            }
+            drmWarning?.let { warn ->
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = warn,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
             Button(
                 onClick = {
                     val src = pickFile("Pick Office/HTML/Text File", "docx", "xlsx", "pptx", "html", "htm", "csv", "md", "txt")
                     if (src != null) {
-                        saveFile("Save Converted PDF", "${src.nameWithoutExtension}.pdf")?.let { out ->
-                            state.runToolJob("Convert ${src.name} -> PDF", openOutputOnSuccess = out) {
-                                state.docToPdfConverter.convertFileToPdf(src, out).map { pages -> "Converted $pages-page PDF -> ${out.name}" }
+                        if (state.docToPdfConverter.isEncryptedOrDrmProtected(src)) {
+                            drmWarning = "${src.name} is encrypted or DRM-protected. Remove protection in its original app before converting."
+                            state.statusMessage = "Cannot convert encrypted/DRM-protected file."
+                        } else {
+                            drmWarning = null
+                            saveFile("Save Converted PDF", "${src.nameWithoutExtension}.pdf")?.let { out ->
+                                state.runToolJob("Convert ${src.name} -> PDF", openOutputOnSuccess = out) {
+                                    state.docToPdfConverter.convertFileToPdf(src, out, orientationOverride).map { pages -> "Converted $pages-page PDF -> ${out.name}" }
+                                }
                             }
                         }
                     }
@@ -1214,6 +1276,39 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
         }
 
         DesktopToolId.EXTRACT_CONVERT -> {
+            var scannedWarning by remember(activeFile) { mutableStateOf(false) }
+            LaunchedEffect(activeFile) {
+                scannedWarning = if (activeFile != null) {
+                    state.exporter.inspectTextDensity(activeFile).getOrDefault(0) < 20
+                } else {
+                    false
+                }
+            }
+            if (scannedWarning && activeFile != null) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, LocalBorderColor.current),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "This PDF looks like a scanned image with very little selectable text.",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Button(
+                            onClick = {
+                                state.refreshInstalledOcrPacks()
+                                state.activeTool = DesktopToolId.OCR_SEARCHABLE
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Run Searchable OCR First")
+                        }
+                    }
+                }
+            }
             ExportFormat.entries.forEach { fmt ->
                 OutlinedButton(
                     onClick = {
@@ -1251,13 +1346,35 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
             ) { Text("Create Notes PDF") }
 
             HorizontalDivider()
+            var selectedTint by remember { mutableStateOf(PaperTint.WHITE) }
+            var selectedSpacing by remember { mutableStateOf(PaperLineSpacingMm.COLLEGE) }
+            Text("Paper Tint", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf(PaperTint.WHITE to "White", PaperTint.CREAM to "Warm Cream").forEach { (tint, label) ->
+                    val active = selectedTint == tint
+                    OutlinedButton(
+                        onClick = { selectedTint = tint },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(if (active) "✓ $label" else label) }
+                }
+            }
+            Text("Line Spacing", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                PaperLineSpacingMm.entries.forEach { sp ->
+                    val active = selectedSpacing == sp
+                    OutlinedButton(
+                        onClick = { selectedSpacing = sp },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(if (active) "✓ ${sp.label}" else sp.label) }
+                }
+            }
             PaperTemplateType.entries.forEach { tmpl ->
                 OutlinedButton(
                     onClick = {
                         saveFile("Save ${tmpl.label} Paper", "${tmpl.name.lowercase()}.pdf")?.let { out ->
                             state.runToolJob("Create ${tmpl.label}", openOutputOnSuccess = out) {
                                 state.manipulator.createPaperTemplatePdf(
-                                    out, 3, tmpl, ImagePageSize.A4, PaperTint.ARCHIVAL, PaperLineSpacingMm.COLLEGE
+                                    out, 3, tmpl, ImagePageSize.A4, selectedTint, selectedSpacing
                                 ).map { "Created ${tmpl.label} template -> ${out.name}" }
                             }
                         }
@@ -1283,6 +1400,49 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = images.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Create PDF from Images") }
+
+            HorizontalDivider()
+            SectionLabel("IMAGE LAB (RESIZE & CONVERT)")
+            var targetFmt by remember { mutableStateOf("jpg") }
+            var maxWidthPx by remember { mutableStateOf<Int?>(1920) }
+            var jpgQuality by remember { mutableStateOf(0.85f) }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf("png" to "PNG", "jpg" to "JPG", "webp" to "WEBP").forEach { (fmt, label) ->
+                    val active = targetFmt == fmt
+                    OutlinedButton(onClick = { targetFmt = fmt }, modifier = Modifier.weight(1f)) {
+                        Text(if (active) "✓ $label" else label)
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf(null to "Orig", 1920 to "1920px", 1280 to "1280px").forEach { (w, label) ->
+                    val active = maxWidthPx == w
+                    OutlinedButton(onClick = { maxWidthPx = w }, modifier = Modifier.weight(1f)) {
+                        Text(if (active) "✓ $label" else label)
+                    }
+                }
+            }
+            if (targetFmt == "jpg") {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(0.90f to "90%", 0.75f to "75%", 0.60f to "60%").forEach { (q, label) ->
+                        val active = jpgQuality == q
+                        OutlinedButton(onClick = { jpgQuality = q }, modifier = Modifier.weight(1f)) {
+                            Text(if (active) "✓ $label" else label)
+                        }
+                    }
+                }
+            }
+            OutlinedButton(
+                onClick = {
+                    val dir = pickFolder("Select Output Folder for Converted Images") ?: return@OutlinedButton
+                    state.runToolJob("Batch Convert Images", outputTarget = dir) {
+                        state.manipulator.batchConvertImages(images, dir, targetFmt, maxWidthPx, jpgQuality)
+                            .map { n -> "Converted $n image(s) -> ${dir.name}" }
+                    }
+                },
+                enabled = images.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Batch Resize / Convert Images") }
         }
 
         DesktopToolId.PDF_TO_IMAGES -> {
@@ -1409,16 +1569,65 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
         }
 
         DesktopToolId.QR_STUDIO -> {
-            var payload by remember { mutableStateOf("https://sumitpdf.local") }
-            OutlinedTextField(value = payload, onValueChange = { payload = it }, label = { Text("Text / URL / Wi-Fi") }, modifier = Modifier.fillMaxWidth())
+            var qrMode by remember { mutableStateOf("TEXT") } // TEXT, WIFI, VCARD
+            var payload by remember { mutableStateOf("https://github.com/SUMESHNANDHA/SumitPDF-Windows") }
+            var wifiSsid by remember { mutableStateOf("") }
+            var wifiPass by remember { mutableStateOf("") }
+            var wifiSec by remember { mutableStateOf("WPA") }
+            var vName by remember { mutableStateOf("") }
+            var vPhone by remember { mutableStateOf("") }
+            var vEmail by remember { mutableStateOf("") }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf("TEXT" to "Text/URL", "WIFI" to "Wi-Fi", "VCARD" to "vCard").forEach { (mode, label) ->
+                    val active = qrMode == mode
+                    OutlinedButton(onClick = { qrMode = mode }, modifier = Modifier.weight(1f)) {
+                        Text(if (active) "✓ $label" else label)
+                    }
+                }
+            }
+
+            when (qrMode) {
+                "WIFI" -> {
+                    OutlinedTextField(value = wifiSsid, onValueChange = { wifiSsid = it }, label = { Text("Network Name (SSID)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = wifiPass, onValueChange = { wifiPass = it }, label = { Text("Wi-Fi Password") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf("WPA", "WEP", "nopass").forEach { sec ->
+                            val active = wifiSec == sec
+                            OutlinedButton(onClick = { wifiSec = sec }, modifier = Modifier.weight(1f)) {
+                                Text(if (active) "✓ $sec" else sec)
+                            }
+                        }
+                    }
+                }
+                "VCARD" -> {
+                    OutlinedTextField(value = vName, onValueChange = { vName = it }, label = { Text("Full Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = vPhone, onValueChange = { vPhone = it }, label = { Text("Phone Number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = vEmail, onValueChange = { vEmail = it }, label = { Text("Email Address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+                else -> {
+                    OutlinedTextField(value = payload, onValueChange = { payload = it }, label = { Text("Text or URL") }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+
+            val resolvedPayload = when (qrMode) {
+                "WIFI" -> buildWifiQrPayload(wifiSsid, wifiPass, wifiSec)
+                "VCARD" -> buildVCardQrPayload(vName, vPhone, vEmail)
+                else -> payload
+            }
+
             Button(
                 onClick = {
                     val out = saveFile("Save QR PNG", "qr_code.png") ?: return@Button
                     state.runToolJob("Generate QR Code", outputTarget = out) {
-                        state.compressionAndCompare.generateQrCodePng(payload, out).map { "Saved QR -> ${out.name}" }
+                        state.compressionAndCompare.generateQrCodePng(resolvedPayload, out).map { "Saved QR -> ${out.name}" }
                     }
                 },
-                enabled = payload.isNotBlank(),
+                enabled = when (qrMode) {
+                    "WIFI" -> wifiSsid.isNotBlank()
+                    "VCARD" -> vName.isNotBlank()
+                    else -> payload.isNotBlank()
+                },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Save QR Code PNG") }
         }
@@ -1616,3 +1825,16 @@ internal fun formatHumanSize(bytes: Long): String {
         "${bytes / 1024} KB"
     }
 }
+
+internal fun buildWifiQrPayload(ssid: String, password: String, security: String = "WPA"): String =
+    "WIFI:T:$security;S:$ssid;P:$password;;"
+
+internal fun buildVCardQrPayload(name: String, phone: String, email: String): String =
+    buildString {
+        appendLine("BEGIN:VCARD")
+        appendLine("VERSION:3.0")
+        appendLine("FN:$name")
+        if (phone.isNotBlank()) appendLine("TEL:$phone")
+        if (email.isNotBlank()) appendLine("EMAIL:$email")
+        append("END:VCARD")
+    }

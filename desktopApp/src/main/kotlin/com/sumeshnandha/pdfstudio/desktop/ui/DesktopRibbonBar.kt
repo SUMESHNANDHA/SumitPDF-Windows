@@ -222,8 +222,37 @@ fun DesktopRibbonBar(
 
                 Spacer(Modifier.width(6.dp))
 
-                TextButton(onClick = { state.cycleTheme() }) {
-                    Text(state.themeMode.label, style = MaterialTheme.typography.labelMedium)
+                // Light | Dark 2-State Theme Toggle
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(1.dp, borderColor)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        com.sumeshnandha.pdfstudio.domain.model.AppThemeMode.entries.forEach { mode ->
+                            val activeMode = state.themeMode == mode
+                            Surface(
+                                color = if (activeMode) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                shape = RoundedCornerShape(4.dp),
+                                border = if (activeMode) BorderStroke(1.dp, borderColor) else null,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable { state.setTheme(mode) }
+                            ) {
+                                Text(
+                                    text = mode.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (activeMode) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (activeMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
                 }
 
                 val leftTooltipState = rememberTooltipState()
@@ -602,7 +631,7 @@ fun DesktopRibbonBar(
                             }
                         }
                         RibbonGroup("Create", borderColor, showDivider = false) {
-                            RibbonToolButton(Icons.Rounded.ContentPaste, "Word & Clipboard to PDF", palette.scanCreate, true) {
+                            RibbonToolButton(Icons.Rounded.ContentPaste, "Files & Clipboard to PDF", palette.scanCreate, true) {
                                 state.openToolInInspector(DesktopToolId.OFFICE_TO_PDF)
                             }
                             RibbonToolButton(Icons.Rounded.PhotoLibrary, "Photos to PDF", palette.scanCreate, true) {
@@ -639,7 +668,7 @@ fun DesktopRibbonBar(
                                 RibbonToolButton(Icons.Rounded.VerifiedUser, "Certificate Sign", palette.signCoral, hasDoc, tooltip = "Digital Certificate Sign (.pfx / .p12)") {
                                     state.openToolInInspector(DesktopToolId.X509_SIGN)
                                 }
-                                RibbonToolButton(Icons.Rounded.QrCode2, "Create QR Code", palette.scanCreate, true, tooltip = "Generate offline QR images") {
+                                RibbonToolButton(Icons.Rounded.QrCode2, "QR Code Studio", palette.scanCreate, true, tooltip = "Generate offline QR images") {
                                     state.openToolInInspector(DesktopToolId.QR_STUDIO)
                                 }
                                 RibbonToolButton(Icons.Rounded.Build, "Batch Process", palette.shrinkProtect, true, tooltip = "Run tools on entire folders") {

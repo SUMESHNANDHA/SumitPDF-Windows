@@ -24,13 +24,13 @@ class Milestone3Test {
 
         prefs.save(
             DesktopSettingsState(
-                themeMode = AppThemeMode.AMOLED_BLACK,
+                themeMode = AppThemeMode.DARK,
                 windowsHelloLockEnabled = true,
                 askBeforeDownload = false
             )
         )
         val reloaded = prefs.load()
-        assertEquals(AppThemeMode.AMOLED_BLACK, reloaded.themeMode)
+        assertEquals(AppThemeMode.DARK, reloaded.themeMode)
         assertTrue(reloaded.windowsHelloLockEnabled)
         assertFalse(reloaded.askBeforeDownload)
     }
