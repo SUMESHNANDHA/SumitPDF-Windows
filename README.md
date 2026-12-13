@@ -8,8 +8,8 @@
   [![Offline](https://img.shields.io/badge/Offline-Local%20Processing-059669?style=for-the-badge)](PRIVACY.md)
 
   <p>
-    <strong>Read, edit, sign, OCR, and convert PDFs completely offline.</strong><br />
-    Free, open-source software for Windows—your files never leave your computer.
+    <strong>Keep your sensitive PDFs off random websites.</strong><br />
+    Every PDF tool you need—compress, merge, edit, sign, redact, OCR, and convert—in one native Windows app with no file limits, no upload queues, and zero cloud uploads.
   </p>
 
   <p>
