@@ -3,14 +3,22 @@
   <br /><br />
 
   [![Latest Release](https://img.shields.io/github/v/release/SUMESHNANDHA/SumitPDF-Windows?style=for-the-badge&color=0D9488)](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/latest)
-  [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
-  [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20(x64)-0078D4?style=for-the-badge&logo=windows)](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases)
-  [![100% Offline](https://img.shields.io/badge/Privacy-100%25%20Offline-10B981?style=for-the-badge)](PRIVACY.md)
+  [![License: MIT](https://img.shields.io/badge/License-MIT-1E293B?style=for-the-badge)](LICENSE)
+  [![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20(x64)-0078D4?style=for-the-badge&logo=windows)](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases)
+  [![Offline](https://img.shields.io/badge/Offline-Local%20Processing-059669?style=for-the-badge)](PRIVACY.md)
 
-  **Fast, free, and 100% offline PDF editor, reader, signer, OCR tool, and converter for Windows.**
-  <br />
-  *Zero ads. Zero subscriptions. Zero cloud uploads—your documents never leave your PC.*
+  <p>
+    <strong>Read, edit, sign, OCR, and convert PDFs completely offline.</strong><br />
+    Free, open-source software for Windows—your files never leave your computer.
+  </p>
 
+  <p>
+    <a href="#download--install-v121"><strong>Download</strong></a> •
+    <a href="#what-you-can-do">Features</a> •
+    <a href="#keyboard-shortcuts">Shortcuts</a> •
+    <a href="PRIVACY.md">Privacy</a> •
+    <a href="#technical-stack--build-from-source">Build from Source</a>
+  </p>
 </div>
 
 ---
