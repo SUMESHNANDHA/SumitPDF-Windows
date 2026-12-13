@@ -114,6 +114,8 @@ Until code signing is active, official release binaries are unsigned, so Windows
 
 SumitPDF for Windows is released under the **[MIT License](LICENSE)**. All bundled libraries use permissive open-source licenses (Apache-2.0, MIT, BSD-3-Clause) with zero GPL/AGPL dependencies. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full details and attribution notices.
 
+> **Trademark Notice:** The MIT License covers the source code only and does not grant permission to use the **SumitPDF** name, **Vision Crafters** brand, or official app icons/logos on modified forks or commercial redistributions without prior written permission.
+
 ---
 
 ## Privacy, Security & Support

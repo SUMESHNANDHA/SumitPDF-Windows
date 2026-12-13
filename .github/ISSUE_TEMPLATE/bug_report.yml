@@ -1,0 +1,58 @@
+name: Bug Report
+description: Report a bug or crash in SumitPDF for Windows
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please fill in the details below. (Do **not** attach confidential PDFs.)
+  - type: input
+    id: app_version
+    attributes:
+      label: SumitPDF Version
+      description: e.g. v1.2.1 (check Options → About SumitPDF)
+      placeholder: "v1.2.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: install_type
+    attributes:
+      label: Install Type
+      options:
+        - Windows Installer (.exe)
+        - Enterprise MSI (.msi)
+        - Portable ZIP (.zip)
+        - Built from Source
+    validations:
+      required: true
+  - type: input
+    id: windows_version
+    attributes:
+      label: Windows Version
+      description: e.g. Windows 11 24H2 (x64) or Windows 10 22H2
+      placeholder: "Windows 11 (x64)"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Tell us step-by-step what you clicked and what happened.
+      placeholder: |
+        1. Open a PDF...
+        2. Click '...'
+        3. See error...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen?
+  - type: textarea
+    id: error_report
+    attributes:
+      label: Error Report (Optional)
+      description: Paste contents from Options → Save Error Report (excludes document names and user paths).
+      render: text

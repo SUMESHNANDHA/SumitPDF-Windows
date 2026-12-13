@@ -2,6 +2,11 @@
 
 Thank you for your interest in contributing to **SumitPDF for Windows**!
 
+## Project Scope & Non-Goals
+- **Target Platform:** `SumitPDF-Windows` is focused strictly on **Windows 10 / 11 (x64)** desktop workstations.
+- **100% Offline Architecture:** All PDF, OCR, signing, and conversion features run locally on the user's PC.
+- **Non-Goals:** We do **not** accept PRs that add cloud accounts, remote document processing, telemetry, analytics, ads, or server backends.
+
 ## Prerequisites
 - **JDK 17+** (64-bit)
 - **Windows 10 / 11 (x64)** for running the Compose Desktop app and native Windows integrations
