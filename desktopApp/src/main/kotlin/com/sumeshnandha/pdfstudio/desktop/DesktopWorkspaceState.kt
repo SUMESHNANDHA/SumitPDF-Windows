@@ -268,8 +268,8 @@ class DesktopWorkspaceState(
     var lastOutputFile by mutableStateOf<File?>(null)
     var isLoadingPage by mutableStateOf(false)
 
-    val activeTabUri: String?
-        get() = tabsManager.activeUri.value
+    var activeTabUri by mutableStateOf<String?>(tabsManager.activeUri.value)
+        private set
 
     val activeDoc: TabDocumentState?
         get() = activeTabUri?.let { tabStates[it] }
@@ -467,6 +467,7 @@ class DesktopWorkspaceState(
         val path = file.absolutePath
         val source = DocumentSource(uriOrPath = path, displayName = file.name)
         tabsManager.openTab(source, file.name)
+        activeTabUri = tabsManager.activeUri.value
         isHomeTabActive = false
 
         scope.launch {
@@ -508,6 +509,7 @@ class DesktopWorkspaceState(
 
     fun selectTab(uriString: String) {
         tabsManager.selectTab(uriString)
+        activeTabUri = tabsManager.activeUri.value
         isHomeTabActive = false
         searchMatches = emptyList()
         renderActivePages()
@@ -525,6 +527,8 @@ class DesktopWorkspaceState(
 
     fun switchToNextTab(reverse: Boolean = false) {
         tabsManager.switchToNextTab(reverse)
+        activeTabUri = tabsManager.activeUri.value
+        textSelection = null
         isHomeTabActive = false
         searchMatches = emptyList()
         renderActivePages()
@@ -535,6 +539,8 @@ class DesktopWorkspaceState(
         tabStates.remove(uriString)
         thumbnailCache.keys.filter { it.startsWith("$uriString#") }.forEach { thumbnailCache.remove(it) }
         val next = tabsManager.closeTab(uriString)
+        activeTabUri = tabsManager.activeUri.value
+        textSelection = null
         if (next != null) {
             isHomeTabActive = false
             renderActivePages()

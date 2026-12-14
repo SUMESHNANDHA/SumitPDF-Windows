@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -360,30 +361,34 @@ fun LeftDocumentRail(state: DesktopWorkspaceState) {
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.width(240.dp).fillMaxHeight()
+        modifier = Modifier.width(264.dp).fillMaxHeight()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 LeftRailTab.entries.forEach { tab ->
                     val selected = state.leftRailTab == tab
                     Surface(
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(6.dp),
                         modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(6.dp))
                             .clickable { state.leftRailTab = tab }
                     ) {
                         Box(
-                            modifier = Modifier.padding(vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = tab.label,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                maxLines = 1,
+                                softWrap = false,
                                 color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -1045,8 +1050,8 @@ fun CenterPdfCanvas(
 
                                     state.textSelection?.takeIf { it.pageIndex == doc.currentPage }?.let { sel ->
                                         val pageWidthDp = 680f * ratio
-                                        val barX = (sel.rect.left * pageWidthDp).coerceIn(8f, (pageWidthDp - 270f).coerceAtLeast(8f))
-                                        val barY = (sel.rect.top * 680f - 42f).coerceAtLeast(6f)
+                                        val barX = (sel.rect.left * pageWidthDp).coerceIn(8f, (pageWidthDp - 240f).coerceAtLeast(8f))
+                                        val barY = (sel.rect.top * 680f - 40f).coerceAtLeast(6f)
                                         Surface(
                                             color = MaterialTheme.colorScheme.surface,
                                             shape = RoundedCornerShape(8.dp),
@@ -1055,8 +1060,8 @@ fun CenterPdfCanvas(
                                             modifier = Modifier.offset(x = barX.dp, y = barY.dp)
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 TextButton(
@@ -1069,16 +1074,16 @@ fun CenterPdfCanvas(
                                                         }
                                                         state.clearTextSelection()
                                                     },
-                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                                ) { Text("Copy", style = MaterialTheme.typography.labelMedium) }
+                                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)
+                                                ) { Text("Copy", style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), maxLines = 1) }
                                                 TextButton(
                                                     onClick = { state.applySelectionMarkup(com.sumeshnandha.pdfstudio.domain.model.MarkupType.HIGHLIGHT) },
-                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                                ) { Text("Highlight", style = MaterialTheme.typography.labelMedium) }
+                                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)
+                                                ) { Text("Highlight", style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), maxLines = 1) }
                                                 TextButton(
                                                     onClick = { state.applySelectionMarkup(com.sumeshnandha.pdfstudio.domain.model.MarkupType.UNDERLINE) },
-                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                                ) { Text("Underline", style = MaterialTheme.typography.labelMedium) }
+                                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)
+                                                ) { Text("Underline", style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), maxLines = 1) }
                                                 TextButton(
                                                     onClick = {
                                                         val q = sel.text.trim().take(64)
@@ -1092,8 +1097,8 @@ fun CenterPdfCanvas(
                                                         }
                                                         state.clearTextSelection()
                                                     },
-                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                                ) { Text("Find in PDF", style = MaterialTheme.typography.labelMedium) }
+                                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)
+                                                ) { Text("Find", style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), maxLines = 1) }
                                             }
                                         }
                                     }
