@@ -29,12 +29,6 @@
 | :---: | :---: |
 | <img src="docs/assets/workstation-light.jpg" alt="SumitPDF Light Mode" style="max-width: 100%; height: auto;" /> | <img src="docs/assets/workstation-dark.jpg" alt="SumitPDF Dark Mode" style="max-width: 100%; height: auto;" /> |
 
-<details>
-<summary>View AMOLED Black Mode</summary>
-<br />
-<img src="docs/assets/workstation-amoled.jpg" alt="SumitPDF AMOLED Black Mode" style="max-width: 100%; height: auto;" />
-</details>
-
 ## About SumitPDF
 
 **SumitPDF for Windows** gives you every everyday and professional PDF tool in one clean, fast desktop app—without paywalls, account logins, or sending your private files to any server.
