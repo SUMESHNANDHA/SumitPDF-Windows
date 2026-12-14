@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.CompareArrows
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.automirrored.rounded.StickyNote2
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.automirrored.rounded.ViewSidebar
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoFixHigh
@@ -59,6 +60,7 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MergeType
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.Pentagon
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -313,6 +315,22 @@ fun DesktopRibbonBar(
                         }
                         if (hasDoc || !state.isHomeTabActive) {
                             RibbonGroup("View", borderColor) {
+                                RibbonToolButton(
+                                    Icons.Rounded.PanTool,
+                                    "Hand",
+                                    palette.slateNeutral,
+                                    hasDoc,
+                                    active = state.overlayMode == CanvasOverlayMode.HAND,
+                                    tooltip = "Drag to pan page"
+                                ) { state.overlayMode = CanvasOverlayMode.HAND }
+                                RibbonToolButton(
+                                    Icons.Rounded.NearMe,
+                                    "Select",
+                                    palette.slateNeutral,
+                                    hasDoc,
+                                    active = state.overlayMode == CanvasOverlayMode.NONE,
+                                    tooltip = "Drag to select text"
+                                ) { state.overlayMode = CanvasOverlayMode.NONE }
                                 RibbonToolButton(Icons.AutoMirrored.Rounded.RotateRight, "Rotate 90°", palette.combineArrange, hasDoc) { state.rotate90() }
                                 RibbonToolButton(
                                     Icons.AutoMirrored.Rounded.MenuBook,
@@ -390,11 +408,20 @@ fun DesktopRibbonBar(
 
                     RibbonTab.COMMENT_EDIT -> {
                         RibbonToolButton(
+                            Icons.Rounded.PanTool,
+                            "Hand",
+                            palette.slateNeutral,
+                            hasDoc,
+                            active = state.overlayMode == CanvasOverlayMode.HAND,
+                            tooltip = "Drag to pan page"
+                        ) { state.overlayMode = CanvasOverlayMode.HAND }
+                        RibbonToolButton(
                             Icons.Rounded.NearMe,
                             "Select",
                             palette.slateNeutral,
                             hasDoc,
-                            active = state.overlayMode == CanvasOverlayMode.NONE
+                            active = state.overlayMode == CanvasOverlayMode.NONE,
+                            tooltip = "Drag to select text"
                         ) { state.overlayMode = CanvasOverlayMode.NONE }
                         RibbonToolButton(
                             Icons.Rounded.TextFields,
@@ -569,8 +596,18 @@ fun DesktopRibbonBar(
                             state.pendingShapes.size + state.pendingStickyNotes.size +
                             state.pendingAnnotations.size + state.pendingRedactions.values.sumOf { it.size }
                         if (pendingCount > 0 && doc != null) {
+                            RibbonToolButton(
+                                Icons.AutoMirrored.Rounded.Undo,
+                                "Undo",
+                                palette.slateNeutral,
+                                true,
+                                tooltip = "Undo last edit (Ctrl+Z)"
+                            ) { state.undoLastPendingEdit() }
                             Spacer(Modifier.width(6.dp))
-                            Button(onClick = { onSaveAnnotatedClick(File(doc.uriString)) }) {
+                            Button(
+                                onClick = { onSaveAnnotatedClick(File(doc.uriString)) },
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
                                 Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Apply & Save ($pendingCount)")

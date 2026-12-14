@@ -99,6 +99,7 @@ enum class DesktopToolId(val displayTitle: String) {
 
 enum class CanvasOverlayMode {
     NONE,
+    HAND,
     TEXT_NOTE,
     HIGHLIGHT,
     UNDERLINE,
@@ -254,6 +255,31 @@ class DesktopWorkspaceState(
     var pendingStickyNotes by mutableStateOf<List<PdfStickyNote>>(emptyList())
     var pendingAnnotations by mutableStateOf<List<PdfAnnotationItem>>(emptyList())
     var pendingRedactions by mutableStateOf<Map<Int, List<PlatformRect>>>(emptyMap())
+    private val pendingUndoStack = mutableListOf<() -> Unit>()
+
+    fun undoLastPendingEdit() {
+        val undo = pendingUndoStack.removeLastOrNull()
+        if (undo != null) {
+            undo()
+            statusMessage = "Undid last edit."
+        } else {
+            statusMessage = "Nothing to undo."
+        }
+    }
+
+    fun clearPendingEdits() {
+        pendingTextEdits = emptyList()
+        pendingMarkups = emptyList()
+        pendingInkStrokes = emptyList()
+        pendingShapes = emptyList()
+        pendingStickyNotes = emptyList()
+        pendingAnnotations = emptyList()
+        pendingRedactions = emptyMap()
+        pendingMeasurements = emptyList()
+        activePolygonPoints = emptyList()
+        pendingUndoStack.clear()
+        statusMessage = "Cleared all pending edits."
+    }
 
     var primaryPageBitmap by mutableStateOf<ImageBitmap?>(null)
     var secondaryPageBitmap by mutableStateOf<ImageBitmap?>(null)
@@ -909,9 +935,9 @@ class DesktopWorkspaceState(
         val page = doc.currentPage
         val id = "ov_${System.currentTimeMillis()}"
         when (overlayMode) {
-            CanvasOverlayMode.NONE -> Unit
+            CanvasOverlayMode.NONE, CanvasOverlayMode.HAND -> Unit
             CanvasOverlayMode.TEXT_NOTE -> {
-                pendingTextEdits = pendingTextEdits + PdfTextEditItem(
+                val item = PdfTextEditItem(
                     id = id,
                     pageIndex = page,
                     normalizedX = normX.coerceIn(0.05f, 0.75f),
@@ -920,6 +946,8 @@ class DesktopWorkspaceState(
                     normalizedHeight = 0.045f,
                     replacementText = overlayLabelText.ifBlank { "Text Note" }
                 )
+                pendingTextEdits = pendingTextEdits + item
+                pendingUndoStack += { pendingTextEdits = pendingTextEdits.filterNot { it.id == id } }
             }
             CanvasOverlayMode.HIGHLIGHT -> {
                 pendingMarkups = pendingMarkups + PdfTextMarkupItem(
@@ -950,13 +978,15 @@ class DesktopWorkspaceState(
                 )
             }
             CanvasOverlayMode.STAMP -> {
-                pendingAnnotations = pendingAnnotations + PdfAnnotationItem.TextStamp(
+                val item = PdfAnnotationItem.TextStamp(
                     id = id,
                     pageIndex = page,
                     normalizedX = normX.coerceIn(0.05f, 0.70f),
                     normalizedY = normY.coerceIn(0.05f, 0.90f),
                     text = overlayLabelText.ifBlank { "APPROVED" }
                 )
+                pendingAnnotations = pendingAnnotations + item
+                pendingUndoStack += { pendingAnnotations = pendingAnnotations.filterNot { it.id == id } }
             }
             CanvasOverlayMode.SIGNATURE_IMAGE -> {
                 val sigPath = selectedSignaturePath
@@ -994,7 +1024,7 @@ class DesktopWorkspaceState(
             CanvasOverlayMode.SHAPE_POLYGON, CanvasOverlayMode.MEASURE_PERIMETER, CanvasOverlayMode.MEASURE_AREA -> {
                 activePolygonPoints = activePolygonPoints + NormalizedPoint(normX, normY)
                 if (activePolygonPoints.size >= 3) {
-                    statusMessage = "${activePolygonPoints.size} points placed — click 'Finish Shape/Measure' in inspector."
+                    statusMessage = "${activePolygonPoints.size} points placed — double-click page or click 'Finish Shape' on ribbon."
                 } else {
                     statusMessage = "Placed point ${activePolygonPoints.size} (need 3+ points)."
                 }
@@ -1039,7 +1069,7 @@ class DesktopWorkspaceState(
                 )
             }
             CanvasOverlayMode.STICKY_NOTE -> {
-                pendingStickyNotes = pendingStickyNotes + PdfStickyNote(
+                val item = PdfStickyNote(
                     id = id,
                     pageIndex = page,
                     normalizedX = normX.coerceIn(0.05f, 0.90f),
@@ -1047,6 +1077,8 @@ class DesktopWorkspaceState(
                     title = "Note",
                     body = overlayLabelText.ifBlank { "Reviewer comment" }
                 )
+                pendingStickyNotes = pendingStickyNotes + item
+                pendingUndoStack += { pendingStickyNotes = pendingStickyNotes.filterNot { it.id == id } }
             }
             CanvasOverlayMode.REDACT_BOX -> {
                 val rect = PlatformRect(
@@ -1057,6 +1089,10 @@ class DesktopWorkspaceState(
                 )
                 val existing = pendingRedactions[page].orEmpty()
                 pendingRedactions = pendingRedactions + (page to (existing + rect))
+                pendingUndoStack += {
+                    val cur = pendingRedactions[page].orEmpty()
+                    if (cur.isNotEmpty()) pendingRedactions = pendingRedactions + (page to cur.dropLast(1))
+                }
             }
             CanvasOverlayMode.FORM_FIELD -> {
                 val src = File(doc.uriString)
@@ -1078,6 +1114,89 @@ class DesktopWorkspaceState(
                 }
                 overlayMode = CanvasOverlayMode.NONE
             }
+        }
+    }
+
+    fun addDragOverlayBox(startX: Float, startY: Float, endX: Float, endY: Float) {
+        val doc = activeDoc ?: return
+        val page = doc.currentPage
+        val id = "drag_${System.currentTimeMillis()}"
+        val left = minOf(startX, endX).coerceIn(0.01f, 0.97f)
+        val top = minOf(startY, endY).coerceIn(0.01f, 0.97f)
+        val right = maxOf(startX, endX).coerceIn(left + 0.01f, 0.99f)
+        val bottom = maxOf(startY, endY).coerceIn(top + 0.01f, 0.99f)
+        val width = right - left
+        val height = bottom - top
+
+        when (overlayMode) {
+            CanvasOverlayMode.HIGHLIGHT,
+            CanvasOverlayMode.UNDERLINE,
+            CanvasOverlayMode.STRIKETHROUGH,
+            CanvasOverlayMode.SQUIGGLY -> {
+                val mType = when (overlayMode) {
+                    CanvasOverlayMode.HIGHLIGHT -> MarkupType.HIGHLIGHT
+                    CanvasOverlayMode.UNDERLINE -> MarkupType.UNDERLINE
+                    CanvasOverlayMode.STRIKETHROUGH -> MarkupType.STRIKETHROUGH
+                    else -> MarkupType.SQUIGGLY
+                }
+                val item = PdfTextMarkupItem(
+                    id = id,
+                    pageIndex = page,
+                    type = mType,
+                    normalizedX = left,
+                    normalizedY = top,
+                    normalizedWidth = width,
+                    normalizedHeight = height,
+                    colorArgb = if (mType == MarkupType.STRIKETHROUGH) 0xFFBE123C else if (mType == MarkupType.HIGHLIGHT) 0xFFFDE047 else 0xFF0D9488
+                )
+                pendingMarkups = pendingMarkups + item
+                pendingUndoStack += { pendingMarkups = pendingMarkups.filterNot { it.id == id } }
+            }
+            CanvasOverlayMode.SHAPE_RECT,
+            CanvasOverlayMode.SHAPE_OVAL,
+            CanvasOverlayMode.SHAPE_CALLOUT,
+            CanvasOverlayMode.SHAPE_CLOUD -> {
+                val kind = when (overlayMode) {
+                    CanvasOverlayMode.SHAPE_OVAL -> ShapeKind.OVAL
+                    CanvasOverlayMode.SHAPE_CALLOUT -> ShapeKind.CALLOUT
+                    CanvasOverlayMode.SHAPE_CLOUD -> ShapeKind.CLOUD
+                    else -> ShapeKind.RECTANGLE
+                }
+                val item = PdfShapeAnnotation(
+                    id = id,
+                    pageIndex = page,
+                    kind = kind,
+                    startX = left,
+                    startY = top,
+                    endX = right,
+                    endY = bottom
+                )
+                pendingShapes = pendingShapes + item
+                pendingUndoStack += { pendingShapes = pendingShapes.filterNot { it.id == id } }
+            }
+            CanvasOverlayMode.SHAPE_ARROW -> {
+                val item = PdfShapeAnnotation(
+                    id = id,
+                    pageIndex = page,
+                    kind = ShapeKind.ARROW,
+                    startX = startX.coerceIn(0.01f, 0.99f),
+                    startY = startY.coerceIn(0.01f, 0.99f),
+                    endX = endX.coerceIn(0.01f, 0.99f),
+                    endY = endY.coerceIn(0.01f, 0.99f)
+                )
+                pendingShapes = pendingShapes + item
+                pendingUndoStack += { pendingShapes = pendingShapes.filterNot { it.id == id } }
+            }
+            CanvasOverlayMode.REDACT_BOX -> {
+                val rect = PlatformRect(left = left, top = top, right = right, bottom = bottom)
+                val existing = pendingRedactions[page].orEmpty()
+                pendingRedactions = pendingRedactions + (page to (existing + rect))
+                pendingUndoStack += {
+                    val cur = pendingRedactions[page].orEmpty()
+                    if (cur.isNotEmpty()) pendingRedactions = pendingRedactions + (page to cur.dropLast(1))
+                }
+            }
+            else -> addCanvasOverlayAt(startX, startY)
         }
     }
 

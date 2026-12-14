@@ -116,6 +116,10 @@ fun main(args: Array<String>) = application {
                     workspaceState.activeTabUri?.let { workspaceState.closeTab(it) }
                     true
                 }
+                event.isCtrlPressed && event.key == Key.Z -> {
+                    workspaceState.undoLastPendingEdit()
+                    true
+                }
                 event.isCtrlPressed && event.key == Key.Tab -> {
                     workspaceState.switchToNextTab(reverse = event.isShiftPressed)
                     true
