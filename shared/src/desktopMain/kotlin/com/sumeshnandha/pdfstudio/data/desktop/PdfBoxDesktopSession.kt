@@ -2,6 +2,7 @@ package com.sumeshnandha.pdfstudio.data.desktop
 
 import com.sumeshnandha.pdfstudio.domain.model.DocumentSource
 import com.sumeshnandha.pdfstudio.domain.model.PdfAttachmentItem
+import com.sumeshnandha.pdfstudio.domain.model.PdfCommentSummaryItem
 import com.sumeshnandha.pdfstudio.domain.model.PdfLayerItem
 import com.sumeshnandha.pdfstudio.domain.model.PdfOutlineItem
 import com.sumeshnandha.pdfstudio.domain.model.PdfSearchMatch
@@ -9,9 +10,12 @@ import com.sumeshnandha.pdfstudio.domain.model.PlatformBitmap
 import com.sumeshnandha.pdfstudio.domain.repository.DesktopPdfSession
 import com.sumeshnandha.pdfstudio.domain.repository.PdfOpenResult
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.Executors
+import org.apache.pdfbox.cos.COSName
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException
@@ -36,12 +40,16 @@ class PdfBoxDesktopSession(
 ) : DesktopPdfSession {
 
     private val mutex = Mutex()
+    private val renderExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "sumitpdf-pdfbox-render").apply { isDaemon = true }
+    }
+    private val renderDispatcher = renderExecutor.asCoroutineDispatcher()
     private var document: PDDocument? = null
     private var renderer: PDFRenderer? = null
     private var currentFile: File? = null
 
     override suspend fun open(source: DocumentSource, password: String?): Result<PdfOpenResult> =
-        withContext(Dispatchers.IO) {
+        withContext(renderDispatcher) {
             mutex.withLock {
                 runCatching {
                     closeInternal()
@@ -86,7 +94,7 @@ class PdfBoxDesktopSession(
         pageIndex: Int,
         dpi: Float,
         rotationDegrees: Int
-    ): Result<PlatformBitmap> = withContext(Dispatchers.IO) {
+    ): Result<PlatformBitmap> = withContext(renderDispatcher) {
         mutex.withLock {
             runCatching {
                 val r = renderer ?: error("No PDF document open")
@@ -109,7 +117,7 @@ class PdfBoxDesktopSession(
         pageIndex: Int,
         targetWidthPx: Int,
         rotationDegrees: Int
-    ): Result<PlatformBitmap> = withContext(Dispatchers.IO) {
+    ): Result<PlatformBitmap> = withContext(renderDispatcher) {
         mutex.withLock {
             runCatching {
                 val doc = document ?: error("No PDF document open")
@@ -331,8 +339,35 @@ class PdfBoxDesktopSession(
             }
         }
 
+    suspend fun listComments(): Result<List<PdfCommentSummaryItem>> =
+        withContext(renderDispatcher) {
+            mutex.withLock {
+                runCatching {
+                    val doc = document ?: return@runCatching emptyList()
+                    val items = mutableListOf<PdfCommentSummaryItem>()
+                    doc.pages.forEachIndexed { pageIdx, page ->
+                        page.annotations.forEach { ann ->
+                            val text = ann.contents?.trim().orEmpty()
+                            val subtype = ann.subtype.orEmpty()
+                            if (text.isNotEmpty() || subtype.equals("Text", true) || subtype.equals("Highlight", true)) {
+                                val title = ann.cosObject.getString(COSName.T).orEmpty().ifBlank { "Reviewer" }
+                                items += PdfCommentSummaryItem(
+                                    pageIndex = pageIdx,
+                                    type = subtype.ifBlank { "Annotation" },
+                                    author = title,
+                                    contents = text.ifBlank { "(No text)" }
+                                )
+                            }
+                        }
+                    }
+                    items
+                }
+            }
+        }
+
     override fun close() {
         closeInternal()
+        runCatching { renderDispatcher.close() }
     }
 
     private fun closeInternal() {

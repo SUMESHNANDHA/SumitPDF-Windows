@@ -133,7 +133,9 @@ fun main(args: Array<String>) = application {
                     true
                 }
                 event.key == Key.Delete -> {
-                    workspaceState.deleteCurrentPage()
+                    if (!workspaceState.deleteSelectedOverlay()) {
+                        workspaceState.deleteCurrentPage()
+                    }
                     true
                 }
                 event.key == Key.PageDown -> {

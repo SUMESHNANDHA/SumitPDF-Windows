@@ -64,6 +64,7 @@ import com.sumeshnandha.pdfstudio.domain.model.PageNumberOptions
 import com.sumeshnandha.pdfstudio.domain.model.PaperLineSpacingMm
 import com.sumeshnandha.pdfstudio.domain.model.PaperTemplateType
 import com.sumeshnandha.pdfstudio.domain.model.PaperTint
+import com.sumeshnandha.pdfstudio.domain.model.PdfCommentSummaryItem
 import com.sumeshnandha.pdfstudio.domain.model.PdfPermissionOptions
 import com.sumeshnandha.pdfstudio.domain.model.PlatformRect
 import com.sumeshnandha.pdfstudio.domain.model.WatermarkOptions
@@ -114,10 +115,10 @@ fun DesktopToolsPanel(state: DesktopWorkspaceState) {
                 }
 
                 SectionLabel("SIGN, MARKUP & FORMS")
-                ToolEntryCard("Edit, Sign & Redact", "Add text, signatures & blackout", palette.signCoral) {
+                ToolEntryCard("Annotate, Sign & Redact", "Add text, signatures & blackout", palette.signCoral) {
                     state.activeTool = DesktopToolId.SIGN_MARKUP_REDACT
                 }
-                ToolEntryCard("Fillable Forms", "Fill out or create form fields", palette.signCoral) {
+                ToolEntryCard("Fillable Forms (Beta)", "Fill out or create form fields", palette.signCoral) {
                     state.inspectActiveForms()
                     state.activeTool = DesktopToolId.FORMS_DESIGNER
                 }
@@ -138,7 +139,7 @@ fun DesktopToolsPanel(state: DesktopWorkspaceState) {
                 ToolEntryCard("Compress PDF", "Reduce file size (KB / MB)", palette.shrinkProtect) {
                     state.activeTool = DesktopToolId.COMPRESS
                 }
-                ToolEntryCard("Password Protect", "Lock or unlock with a password", palette.shrinkProtect) {
+                ToolEntryCard("Lock / Unlock PDF", "Add or remove a PDF password", palette.shrinkProtect) {
                     state.activeTool = DesktopToolId.LOCK_UNLOCK
                 }
                 ToolEntryCard("Clean & Archive", "Remove hidden data & archive", palette.shrinkProtect) {
@@ -687,53 +688,74 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
         }
 
         DesktopToolId.LOCK_UNLOCK -> {
+            var unlockMode by remember { mutableStateOf(false) }
+            var pickedPdf by remember(activeFile) { mutableStateOf(activeFile) }
             var pwd by remember { mutableStateOf("") }
             var allowPrint by remember { mutableStateOf(true) }
             var allowCopy by remember { mutableStateOf(false) }
             var allowModify by remember { mutableStateOf(false) }
+
+            FluentSegmentedRow(
+                options = listOf(false to "Lock PDF", true to "Remove Password"),
+                selected = unlockMode,
+                onSelect = { unlockMode = it }
+            )
+            OutlinedButton(
+                onClick = { pickFile("Choose PDF", "pdf")?.let { pickedPdf = it } },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(pickedPdf?.name?.let { "File: $it" } ?: "Choose PDF File...", maxLines = 1)
+            }
             OutlinedTextField(
                 value = pwd,
                 onValueChange = { pwd = it },
                 label = { Text("Password") },
-                supportingText = if (pwd.isBlank()) ({ Text("Enter a password to protect files") }) else null,
+                supportingText = if (pwd.isBlank()) ({
+                    Text(
+                        if (unlockMode) "Enter the current password (e.g. bank statement) to save an unlocked copy"
+                        else "Enter a password to protect this PDF"
+                    )
+                }) else null,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedButton(onClick = { allowPrint = !allowPrint }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (allowPrint) "✓ Allow Print" else "Block Print")
-            }
-            OutlinedButton(onClick = { allowCopy = !allowCopy }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (allowCopy) "✓ Allow Copy Text" else "Block Copy Text")
-            }
-            OutlinedButton(onClick = { allowModify = !allowModify }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (allowModify) "✓ Allow Modify" else "Block Modify")
-            }
-            Button(
-                onClick = {
-                    val src = activeFile ?: return@Button
-                    val out = saveFile("Password Protect PDF", "${src.nameWithoutExtension}_locked.pdf") ?: return@Button
-                    state.runToolJob("Password Protect", openOutputOnSuccess = out) {
-                        state.manipulator.protectPdf(
-                            src, out, pwd, pwd, PdfPermissionOptions(allowPrint, allowCopy, allowModify)
-                        ).map { "Password protected -> ${out.name}" }
-                    }
-                },
-                enabled = activeFile != null && pwd.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Password Protect (256-bit)") }
-            OutlinedButton(
-                onClick = {
-                    activeFile?.let { src ->
+            if (unlockMode) {
+                Button(
+                    onClick = {
+                        val src = pickedPdf ?: return@Button
                         saveFile("Save Unlocked PDF", "${src.nameWithoutExtension}_unlocked.pdf")?.let { out ->
-                            state.runToolJob("Unlock PDF", openOutputOnSuccess = out) {
+                            state.runToolJob("Remove Password", openOutputOnSuccess = out) {
                                 state.manipulator.unlockPdf(src, out, pwd).map { "Unlocked -> ${out.name}" }
                             }
                         }
-                    }
-                },
-                enabled = activeFile != null && pwd.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Remove Password") }
+                    },
+                    enabled = pickedPdf != null && pwd.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Remove Password & Save") }
+            } else {
+                OutlinedButton(onClick = { allowPrint = !allowPrint }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (allowPrint) "✓ Allow Print" else "Block Print")
+                }
+                OutlinedButton(onClick = { allowCopy = !allowCopy }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (allowCopy) "✓ Allow Copy Text" else "Block Copy Text")
+                }
+                OutlinedButton(onClick = { allowModify = !allowModify }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (allowModify) "✓ Allow Modify" else "Block Modify")
+                }
+                Button(
+                    onClick = {
+                        val src = pickedPdf ?: return@Button
+                        val out = saveFile("Password Protect PDF", "${src.nameWithoutExtension}_locked.pdf") ?: return@Button
+                        state.runToolJob("Password Protect", openOutputOnSuccess = out) {
+                            state.manipulator.protectPdf(
+                                src, out, pwd, pwd, PdfPermissionOptions(allowPrint, allowCopy, allowModify)
+                            ).map { "Password protected -> ${out.name}" }
+                        }
+                    },
+                    enabled = pickedPdf != null && pwd.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Password Protect (256-bit)") }
+            }
         }
 
         DesktopToolId.METADATA_PDFA_REPAIR -> {
@@ -861,7 +883,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Active Tool", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     Text(modeLabel, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                    Text("Pick any tool from the Comment & Edit ribbon.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Pick any tool from the Annotate & Sign ribbon.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             OutlinedTextField(
@@ -883,6 +905,24 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                     OutlinedButton(onClick = { state.clearPendingEdits() }, modifier = Modifier.weight(1f)) {
                         Text("Clear ($pendingCount)", maxLines = 1)
                     }
+                }
+            }
+            state.selectedOverlayId?.let { selId ->
+                val isEditable = state.pendingTextEdits.any { it.id == selId } || state.pendingStickyNotes.any { it.id == selId }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    if (isEditable) {
+                        OutlinedButton(
+                            onClick = {
+                                if (state.pendingTextEdits.any { it.id == selId }) state.editTextOverlayById(selId)
+                                else state.editStickyNoteById(selId)
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Edit Text", maxLines = 1) }
+                    }
+                    OutlinedButton(
+                        onClick = { state.deleteSelectedOverlay() },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Delete Selected", maxLines = 1) }
                 }
             }
             HorizontalDivider()
@@ -1145,11 +1185,37 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
         DesktopToolId.COMMENTS_MANAGER -> {
             var filterType by remember { mutableStateOf("All") }
             var sortByType by remember { mutableStateOf(false) }
-            val filtered = state.activeComments
+            var newComment by remember { mutableStateOf("") }
+            val pendingItems = remember(state.pendingStickyNotes, state.pendingTextEdits, state.pendingMarkups) {
+                state.pendingStickyNotes.map {
+                    PdfCommentSummaryItem(it.pageIndex, "Sticky Note (Pending)", "Note", it.body)
+                } + state.pendingTextEdits.map {
+                    PdfCommentSummaryItem(it.pageIndex, "Text (Pending)", "Overlay", it.replacementText)
+                } + state.pendingMarkups.map {
+                    PdfCommentSummaryItem(it.pageIndex, "${it.type.name} (Pending)", "Markup", "Page ${it.pageIndex + 1} ${it.type.name.lowercase()}")
+                }
+            }
+            val allComments = pendingItems + state.activeComments
+            val filtered = allComments
                 .filter { filterType == "All" || it.type.contains(filterType, ignoreCase = true) }
                 .let { list -> if (sortByType) list.sortedBy { it.type } else list.sortedBy { it.pageIndex } }
 
-            Text("Comments (${filtered.size} / ${state.activeComments.size}):", style = MaterialTheme.typography.labelMedium)
+            OutlinedTextField(
+                value = newComment,
+                onValueChange = { newComment = it },
+                label = { Text("Add Comment on Current Page") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Button(
+                onClick = {
+                    state.addQuickCommentOnCurrentPage(newComment)
+                    newComment = ""
+                },
+                enabled = activeFile != null && newComment.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Add Sticky Note Comment") }
+            Text("Comments (${filtered.size} / ${allComments.size}):", style = MaterialTheme.typography.labelMedium)
             FluentSegmentedRow(
                 options = listOf("All" to "All", "Text" to "Text", "Highlight" to "Highlight"),
                 selected = filterType,

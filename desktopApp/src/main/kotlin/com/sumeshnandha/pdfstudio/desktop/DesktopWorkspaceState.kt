@@ -1,5 +1,6 @@
 package com.sumeshnandha.pdfstudio.desktop
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,10 +68,13 @@ import com.sumeshnandha.pdfstudio.domain.model.WatermarkOptions
 import com.sumeshnandha.pdfstudio.ui.viewer.OpenTabsManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.roundToInt
 
 enum class DesktopToolId(val displayTitle: String) {
     MERGE("Merge PDFs"),
@@ -79,11 +83,11 @@ enum class DesktopToolId(val displayTitle: String) {
     CROP_TRIM("Crop & Resize"),
     WATERMARK_NUMBERS("Page Numbers & Watermark"),
     COMPRESS("Compress PDF"),
-    LOCK_UNLOCK("Password Protect"),
+    LOCK_UNLOCK("Lock / Unlock PDF"),
     METADATA_PDFA_REPAIR("Clean & Archive"),
-    SIGN_MARKUP_REDACT("Edit, Sign & Redact"),
+    SIGN_MARKUP_REDACT("Annotate, Sign & Redact"),
     X509_SIGN("Digital Certificate Sign"),
-    FORMS_DESIGNER("Fillable Forms"),
+    FORMS_DESIGNER("Fillable Forms (Beta)"),
     COMMENTS_MANAGER("Comments"),
     EXTRACT_CONVERT("Convert PDF"),
     OFFICE_TO_PDF("Files & Clipboard to PDF"),
@@ -133,12 +137,22 @@ enum class LeftRailTab(val label: String) {
 
 enum class RibbonTab(val label: String) {
     HOME("Home"),
-    COMMENT_EDIT("Comment & Edit"),
+    COMMENT_EDIT("Annotate & Sign"),
     ORGANIZE("Organize"),
     CONVERT_OCR("Convert & OCR"),
     PROTECT_BATCH("Protect & Batch"),
     SETTINGS("Settings")
 }
+
+@Immutable
+data class TextBoxPromptState(
+    val pageIndex: Int,
+    val normX: Float,
+    val normY: Float,
+    val existingId: String? = null,
+    val initialText: String = "",
+    val isStickyNote: Boolean = false
+)
 
 enum class InspectorSection(val label: String) {
     TOOL_OPTIONS("Options"),
@@ -153,12 +167,14 @@ enum class LegalDialogType(val title: String) {
     LICENSES("Open-Source Licenses")
 }
 
+@Immutable
 data class TextSelectionState(
     val pageIndex: Int,
     val rect: PlatformRect,
     val text: String
 )
 
+@Immutable
 data class TabDocumentState(
     val uriString: String,
     val title: String,
@@ -175,6 +191,43 @@ data class TabDocumentState(
     val passwordError: String? = null,
     val pageDimensionsLabel: String = ""
 )
+
+private class LruPageBitmapCache(private val maxBytes: Long) {
+    private val map = LinkedHashMap<String, ImageBitmap>(32, 0.75f, true)
+    private var currentBytes = 0L
+
+    @Synchronized
+    fun get(key: String): ImageBitmap? = map[key]
+
+    @Synchronized
+    fun put(key: String, bitmap: ImageBitmap) {
+        val size = bitmap.width.toLong() * bitmap.height.toLong() * 4L
+        if (size > maxBytes) return
+        map.remove(key)?.let { prev ->
+            currentBytes -= prev.width.toLong() * prev.height.toLong() * 4L
+        }
+        map[key] = bitmap
+        currentBytes += size
+        val it = map.entries.iterator()
+        while (currentBytes > maxBytes && it.hasNext()) {
+            val evicted = it.next()
+            currentBytes -= evicted.value.width.toLong() * evicted.value.height.toLong() * 4L
+            it.remove()
+        }
+    }
+
+    @Synchronized
+    fun evictPrefix(prefix: String) {
+        val it = map.entries.iterator()
+        while (it.hasNext()) {
+            val entry = it.next()
+            if (entry.key.startsWith(prefix)) {
+                currentBytes -= entry.value.width.toLong() * entry.value.height.toLong() * 4L
+                it.remove()
+            }
+        }
+    }
+}
 
 class DesktopWorkspaceState(
     private val indexedCache: DesktopIndexedCache = DesktopIndexedCache(),
@@ -200,6 +253,7 @@ class DesktopWorkspaceState(
     var isVisualPageGridOpen by mutableStateOf(false)
     var activePolygonPoints by mutableStateOf<List<NormalizedPoint>>(emptyList())
     var selectedOverlayId by mutableStateOf<String?>(null)
+    var textBoxPrompt by mutableStateOf<TextBoxPromptState?>(null)
     var textSelection by mutableStateOf<TextSelectionState?>(null)
 
     var activeLayers by mutableStateOf<List<PdfLayerItem>>(emptyList())
@@ -218,9 +272,9 @@ class DesktopWorkspaceState(
         private set
     var isLockedByHello by mutableStateOf(savedSettings.windowsHelloLockEnabled)
     var helloLockMessage by mutableStateOf<String?>(null)
-    var installedOcrPacks by mutableStateOf(ocrLanguageManager.installedPackCodes())
-    var savedSignatures by mutableStateOf(signatureVault.listSignatures())
-    var selectedSignaturePath by mutableStateOf<String?>(savedSignatures.firstOrNull()?.imagePath)
+    var installedOcrPacks by mutableStateOf<List<String>>(emptyList())
+    var savedSignatures by mutableStateOf<List<SavedSignatureItem>>(emptyList())
+    var selectedSignaturePath by mutableStateOf<String?>(null)
     var activeLegalDialog by mutableStateOf<LegalDialogType?>(null)
     var isPresentationMode by mutableStateOf(false)
     var isReaderReflowMode by mutableStateOf(false)
@@ -233,6 +287,9 @@ class DesktopWorkspaceState(
     val tabsManager = OpenTabsManager()
     private val sessions = mutableMapOf<String, PdfBoxDesktopSession>()
     private val tabStates = mutableStateMapOf<String, TabDocumentState>()
+    private val pageBitmapCache = LruPageBitmapCache(180L * 1024L * 1024L)
+    private var activeRenderJob: Job? = null
+    private var zoomDebounceJob: Job? = null
 
     var themeMode by mutableStateOf(savedSettings.themeMode)
     var showLeftRail by mutableStateOf(true)
@@ -452,7 +509,7 @@ class DesktopWorkspaceState(
     }
 
     fun exportDiagnosticsLog(outputFile: File) {
-        val version = System.getProperty("sumitpdf.version", "1.3.1")
+        val version = System.getProperty("sumitpdf.version", "1.3.2")
         val rt = Runtime.getRuntime()
         val usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)
         val maxMb = rt.maxMemory() / (1024 * 1024)
@@ -563,6 +620,7 @@ class DesktopWorkspaceState(
     fun closeTab(uriString: String) {
         sessions.remove(uriString)?.close()
         tabStates.remove(uriString)
+        pageBitmapCache.evictPrefix("$uriString#")
         thumbnailCache.keys.filter { it.startsWith("$uriString#") }.forEach { thumbnailCache.remove(it) }
         val next = tabsManager.closeTab(uriString)
         activeTabUri = tabsManager.activeUri.value
@@ -602,22 +660,34 @@ class DesktopWorkspaceState(
         val doc = activeDoc ?: return
         val nextZoom = (doc.zoomFactor + delta).coerceIn(0.4f, 3.5f)
         tabStates[doc.uriString] = doc.copy(zoomFactor = nextZoom)
+        scheduleZoomRerender()
     }
 
     fun resetZoom() {
         val doc = activeDoc ?: return
         tabStates[doc.uriString] = doc.copy(zoomFactor = 1.0f)
+        scheduleZoomRerender()
     }
 
     fun fitWidthZoom() {
         val doc = activeDoc ?: return
         tabStates[doc.uriString] = doc.copy(zoomFactor = 1.0f)
+        scheduleZoomRerender()
+    }
+
+    private fun scheduleZoomRerender() {
+        zoomDebounceJob?.cancel()
+        zoomDebounceJob = scope.launch {
+            delay(180L)
+            renderActivePages()
+        }
     }
 
     fun rotate90() {
         val doc = activeDoc ?: return
         val nextRot = (doc.rotationDegrees + 90) % 360
         tabStates[doc.uriString] = doc.copy(rotationDegrees = nextRot)
+        pageBitmapCache.evictPrefix("${doc.uriString}#")
         thumbnailCache.keys.filter { it.startsWith("${doc.uriString}#") }.forEach { thumbnailCache.remove(it) }
         renderActivePages()
     }
@@ -796,33 +866,72 @@ class DesktopWorkspaceState(
         val doc = tabStates[uriString] ?: return
         val session = sessions[uriString] ?: return
         scope.launch {
-            session.renderThumbnail(pageIndex, targetWidthPx = 180, rotationDegrees = doc.rotationDegrees)
+            session.renderThumbnail(pageIndex, targetWidthPx = 148, rotationDegrees = doc.rotationDegrees)
                 .onSuccess { bmp ->
                     val img = withContext(Dispatchers.Default) { bmp.toComposeImageBitmap() }
+                    if (thumbnailCache.size >= 60) {
+                        thumbnailCache.keys.firstOrNull()?.let { thumbnailCache.remove(it) }
+                    }
                     thumbnailCache[key] = img
                 }
         }
     }
 
+    private fun pageCacheKey(uri: String, page: Int, dpi: Int, rot: Int): String =
+        "$uri#$page@$dpi#$rot"
+
     private fun renderActivePages() {
         val doc = activeDoc ?: return
         if (doc.isPasswordProtected || doc.pageCount <= 0) return
         val session = sessions[doc.uriString] ?: return
-        scope.launch {
-            isLoadingPage = true
-            val primaryRes = session.renderPage(doc.currentPage, dpi = 144f, rotationDegrees = doc.rotationDegrees)
-            primaryRes.onSuccess { bmp ->
-                primaryPageBitmap = withContext(Dispatchers.Default) { bmp.toComposeImageBitmap() }
+        val targetDpi = (144f * doc.zoomFactor).roundToInt().coerceIn(96, 240)
+        val previewDpi = 72
+        val crispKey = pageCacheKey(doc.uriString, doc.currentPage, targetDpi, doc.rotationDegrees)
+        val previewKey = pageCacheKey(doc.uriString, doc.currentPage, previewDpi, doc.rotationDegrees)
+
+        activeRenderJob?.cancel()
+        activeRenderJob = scope.launch {
+            val cachedCrisp = pageBitmapCache.get(crispKey)
+            if (cachedCrisp != null) {
+                primaryPageBitmap = cachedCrisp
+            } else {
+                isLoadingPage = true
+                val cachedPreview = pageBitmapCache.get(previewKey)
+                if (cachedPreview != null) {
+                    primaryPageBitmap = cachedPreview
+                } else {
+                    session.renderPage(doc.currentPage, dpi = previewDpi.toFloat(), rotationDegrees = doc.rotationDegrees)
+                        .onSuccess { bmp ->
+                            val img = withContext(Dispatchers.Default) { bmp.toComposeImageBitmap() }
+                            pageBitmapCache.put(previewKey, img)
+                            primaryPageBitmap = img
+                        }
+                }
+                session.renderPage(doc.currentPage, dpi = targetDpi.toFloat(), rotationDegrees = doc.rotationDegrees)
+                    .onSuccess { bmp ->
+                        val img = withContext(Dispatchers.Default) { bmp.toComposeImageBitmap() }
+                        pageBitmapCache.put(crispKey, img)
+                        primaryPageBitmap = img
+                    }
             }
 
             if (doc.isBookSpread && doc.currentPage + 1 < doc.pageCount) {
-                val secondRes = session.renderPage(doc.currentPage + 1, dpi = 144f, rotationDegrees = doc.rotationDegrees)
-                secondRes.onSuccess { bmp ->
-                    secondaryPageBitmap = withContext(Dispatchers.Default) { bmp.toComposeImageBitmap() }
+                val secondKey = pageCacheKey(doc.uriString, doc.currentPage + 1, targetDpi, doc.rotationDegrees)
+                val cachedSecond = pageBitmapCache.get(secondKey)
+                if (cachedSecond != null) {
+                    secondaryPageBitmap = cachedSecond
+                } else {
+                    session.renderPage(doc.currentPage + 1, dpi = targetDpi.toFloat(), rotationDegrees = doc.rotationDegrees)
+                        .onSuccess { bmp ->
+                            val img = withContext(Dispatchers.Default) { bmp.toComposeImageBitmap() }
+                            pageBitmapCache.put(secondKey, img)
+                            secondaryPageBitmap = img
+                        }
                 }
             } else {
                 secondaryPageBitmap = null
             }
+
             if (isReaderReflowMode) {
                 refreshReaderPageText()
             }
@@ -834,6 +943,20 @@ class DesktopWorkspaceState(
             }
             refreshLayersAndAttachments()
             isLoadingPage = false
+
+            // Pre-warm +/-1 neighbor pages at low preview DPI
+            listOf(doc.currentPage + 1, doc.currentPage - 1)
+                .filter { it in 0 until doc.pageCount }
+                .forEach { neighbor ->
+                    val nKey = pageCacheKey(doc.uriString, neighbor, previewDpi, doc.rotationDegrees)
+                    if (pageBitmapCache.get(nKey) == null) {
+                        session.renderPage(neighbor, dpi = previewDpi.toFloat(), rotationDegrees = doc.rotationDegrees)
+                            .onSuccess { bmp ->
+                                val img = withContext(Dispatchers.Default) { bmp.toComposeImageBitmap() }
+                                pageBitmapCache.put(nKey, img)
+                            }
+                    }
+                }
         }
     }
 
@@ -890,8 +1013,28 @@ class DesktopWorkspaceState(
     fun refreshComments() {
         val doc = activeDoc ?: return
         scope.launch {
-            waveCEngine.listComments(File(doc.uriString)).onSuccess { activeComments = it }
+            val session = sessions[doc.uriString]
+            val result = session?.listComments() ?: waveCEngine.listComments(File(doc.uriString))
+            result.onSuccess { activeComments = it }
         }
+    }
+
+    fun addQuickCommentOnCurrentPage(body: String) {
+        val doc = activeDoc ?: return
+        val trimmed = body.trim()
+        if (trimmed.isEmpty()) return
+        val id = "note_${System.currentTimeMillis()}"
+        val item = PdfStickyNote(
+            id = id,
+            pageIndex = doc.currentPage,
+            normalizedX = 0.08f,
+            normalizedY = 0.08f,
+            title = "Note",
+            body = trimmed
+        )
+        pendingStickyNotes = pendingStickyNotes + item
+        pendingUndoStack += { pendingStickyNotes = pendingStickyNotes.filterNot { it.id == id } }
+        statusMessage = "Added sticky note comment on page ${doc.currentPage + 1} (click Apply & Save to embed)."
     }
 
     private fun recordRecent(state: TabDocumentState) {
@@ -937,17 +1080,22 @@ class DesktopWorkspaceState(
         when (overlayMode) {
             CanvasOverlayMode.NONE, CanvasOverlayMode.HAND -> Unit
             CanvasOverlayMode.TEXT_NOTE -> {
-                val item = PdfTextEditItem(
-                    id = id,
-                    pageIndex = page,
-                    normalizedX = normX.coerceIn(0.05f, 0.75f),
-                    normalizedY = normY.coerceIn(0.05f, 0.90f),
-                    normalizedWidth = 0.24f,
-                    normalizedHeight = 0.045f,
-                    replacementText = overlayLabelText.ifBlank { "Text Note" }
-                )
-                pendingTextEdits = pendingTextEdits + item
-                pendingUndoStack += { pendingTextEdits = pendingTextEdits.filterNot { it.id == id } }
+                val hitText = pendingTextEdits.lastOrNull {
+                    it.pageIndex == page &&
+                        normX in it.normalizedX..(it.normalizedX + it.normalizedWidth) &&
+                        normY in it.normalizedY..(it.normalizedY + it.normalizedHeight)
+                }
+                if (hitText != null) {
+                    editTextOverlayById(hitText.id)
+                } else {
+                    textBoxPrompt = TextBoxPromptState(
+                        pageIndex = page,
+                        normX = normX.coerceIn(0.05f, 0.75f),
+                        normY = normY.coerceIn(0.05f, 0.90f),
+                        initialText = "",
+                        isStickyNote = false
+                    )
+                }
             }
             CanvasOverlayMode.HIGHLIGHT -> {
                 pendingMarkups = pendingMarkups + PdfTextMarkupItem(
@@ -1069,16 +1217,22 @@ class DesktopWorkspaceState(
                 )
             }
             CanvasOverlayMode.STICKY_NOTE -> {
-                val item = PdfStickyNote(
-                    id = id,
-                    pageIndex = page,
-                    normalizedX = normX.coerceIn(0.05f, 0.90f),
-                    normalizedY = normY.coerceIn(0.05f, 0.90f),
-                    title = "Note",
-                    body = overlayLabelText.ifBlank { "Reviewer comment" }
-                )
-                pendingStickyNotes = pendingStickyNotes + item
-                pendingUndoStack += { pendingStickyNotes = pendingStickyNotes.filterNot { it.id == id } }
+                val hitNote = pendingStickyNotes.lastOrNull {
+                    it.pageIndex == page &&
+                        kotlin.math.abs(normX - it.normalizedX) < 0.04f &&
+                        kotlin.math.abs(normY - it.normalizedY) < 0.04f
+                }
+                if (hitNote != null) {
+                    editStickyNoteById(hitNote.id)
+                } else {
+                    textBoxPrompt = TextBoxPromptState(
+                        pageIndex = page,
+                        normX = normX.coerceIn(0.05f, 0.90f),
+                        normY = normY.coerceIn(0.05f, 0.90f),
+                        initialText = "",
+                        isStickyNote = true
+                    )
+                }
             }
             CanvasOverlayMode.REDACT_BOX -> {
                 val rect = PlatformRect(
@@ -1295,8 +1449,128 @@ class DesktopWorkspaceState(
                 ny in it.normalizedY..(it.normalizedY + it.normalizedHeight)
         }?.let { selectedOverlayId = it.id; return true }
 
+        pendingStickyNotes.lastOrNull {
+            it.pageIndex == page &&
+                kotlin.math.abs(nx - it.normalizedX) < 0.04f &&
+                kotlin.math.abs(ny - it.normalizedY) < 0.04f
+        }?.let { selectedOverlayId = it.id; return true }
+
         selectedOverlayId = null
         return false
+    }
+
+    fun confirmTextBoxPrompt(text: String) {
+        val prompt = textBoxPrompt ?: return
+        textBoxPrompt = null
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        if (prompt.isStickyNote) {
+            if (prompt.existingId != null) {
+                val prev = pendingStickyNotes.firstOrNull { it.id == prompt.existingId } ?: return
+                pendingStickyNotes = pendingStickyNotes.map {
+                    if (it.id == prompt.existingId) it.copy(body = trimmed) else it
+                }
+                pendingUndoStack += {
+                    pendingStickyNotes = pendingStickyNotes.map {
+                        if (it.id == prev.id) prev else it
+                    }
+                }
+                selectedOverlayId = prev.id
+            } else {
+                val id = "note_${System.currentTimeMillis()}"
+                val item = PdfStickyNote(
+                    id = id,
+                    pageIndex = prompt.pageIndex,
+                    normalizedX = prompt.normX,
+                    normalizedY = prompt.normY,
+                    title = "Note",
+                    body = trimmed
+                )
+                pendingStickyNotes = pendingStickyNotes + item
+                selectedOverlayId = id
+                pendingUndoStack += {
+                    pendingStickyNotes = pendingStickyNotes.filterNot { it.id == id }
+                    if (selectedOverlayId == id) selectedOverlayId = null
+                }
+            }
+            overlayMode = CanvasOverlayMode.NONE
+            return
+        }
+        if (prompt.existingId != null) {
+            val prev = pendingTextEdits.firstOrNull { it.id == prompt.existingId } ?: return
+            pendingTextEdits = pendingTextEdits.map {
+                if (it.id == prompt.existingId) it.copy(replacementText = trimmed) else it
+            }
+            pendingUndoStack += {
+                pendingTextEdits = pendingTextEdits.map {
+                    if (it.id == prev.id) prev else it
+                }
+            }
+            selectedOverlayId = prev.id
+        } else {
+            val id = "ov_${System.currentTimeMillis()}"
+            val item = PdfTextEditItem(
+                id = id,
+                pageIndex = prompt.pageIndex,
+                normalizedX = prompt.normX,
+                normalizedY = prompt.normY,
+                normalizedWidth = 0.24f,
+                normalizedHeight = 0.045f,
+                replacementText = trimmed
+            )
+            pendingTextEdits = pendingTextEdits + item
+            selectedOverlayId = id
+            pendingUndoStack += {
+                pendingTextEdits = pendingTextEdits.filterNot { it.id == id }
+                if (selectedOverlayId == id) selectedOverlayId = null
+            }
+        }
+        overlayMode = CanvasOverlayMode.NONE
+    }
+
+    fun editTextOverlayById(id: String) {
+        val t = pendingTextEdits.firstOrNull { it.id == id } ?: return
+        textBoxPrompt = TextBoxPromptState(
+            pageIndex = t.pageIndex,
+            normX = t.normalizedX,
+            normY = t.normalizedY,
+            existingId = t.id,
+            initialText = t.replacementText,
+            isStickyNote = false
+        )
+    }
+
+    fun editStickyNoteById(id: String) {
+        val n = pendingStickyNotes.firstOrNull { it.id == id } ?: return
+        textBoxPrompt = TextBoxPromptState(
+            pageIndex = n.pageIndex,
+            normX = n.normalizedX,
+            normY = n.normalizedY,
+            existingId = n.id,
+            initialText = n.body,
+            isStickyNote = true
+        )
+    }
+
+    fun deleteSelectedOverlay(): Boolean {
+        val id = selectedOverlayId ?: return false
+        val beforeText = pendingTextEdits.size
+        val beforeMarkup = pendingMarkups.size
+        val beforeAnn = pendingAnnotations.size
+        val beforeNotes = pendingStickyNotes.size
+        pendingTextEdits = pendingTextEdits.filterNot { it.id == id }
+        pendingMarkups = pendingMarkups.filterNot { it.id == id }
+        pendingAnnotations = pendingAnnotations.filterNot { it.id == id }
+        pendingStickyNotes = pendingStickyNotes.filterNot { it.id == id }
+        val removed = pendingTextEdits.size < beforeText ||
+            pendingMarkups.size < beforeMarkup ||
+            pendingAnnotations.size < beforeAnn ||
+            pendingStickyNotes.size < beforeNotes
+        selectedOverlayId = null
+        if (removed) {
+            statusMessage = "Removed selected annotation."
+        }
+        return removed
     }
 
     fun moveSelectedOverlayBy(dx: Float, dy: Float) {
@@ -1362,6 +1636,12 @@ class DesktopWorkspaceState(
     fun applyPendingOverlaysAndSave(outputFile: File) {
         val doc = activeDoc ?: return
         val src = File(doc.uriString)
+        val overwritingSelf = runCatching { outputFile.canonicalPath == src.canonicalPath }.getOrDefault(false)
+        val stagedTarget = if (overwritingSelf) {
+            File(outputFile.parentFile, "${outputFile.nameWithoutExtension}_tmp_save_${System.currentTimeMillis()}.pdf")
+        } else {
+            outputFile
+        }
         runToolJob("Apply Markups & Redactions", openOutputOnSuccess = outputFile) {
             val hasMarkups = pendingTextEdits.isNotEmpty() ||
                 pendingMarkups.isNotEmpty() ||
@@ -1372,9 +1652,9 @@ class DesktopWorkspaceState(
 
             if (hasMarkups) {
                 val tempOut = if (pendingRedactions.isNotEmpty()) {
-                    File(outputFile.parentFile, "${outputFile.nameWithoutExtension}_tmp_m.pdf")
+                    File(stagedTarget.parentFile, "${stagedTarget.nameWithoutExtension}_tmp_m.pdf")
                 } else {
-                    outputFile
+                    stagedTarget
                 }
                 manipulator.applyMarkupsAndAnnotations(
                     sourceFile = src,
@@ -1388,11 +1668,17 @@ class DesktopWorkspaceState(
                 ).getOrThrow()
 
                 if (pendingRedactions.isNotEmpty()) {
-                    manipulator.trueRedact(tempOut, outputFile, pendingRedactions).getOrThrow()
+                    manipulator.trueRedact(tempOut, stagedTarget, pendingRedactions).getOrThrow()
                     tempOut.delete()
                 }
             } else if (pendingRedactions.isNotEmpty()) {
-                manipulator.trueRedact(src, outputFile, pendingRedactions).getOrThrow()
+                manipulator.trueRedact(src, stagedTarget, pendingRedactions).getOrThrow()
+            }
+            if (overwritingSelf && stagedTarget.exists()) {
+                sessions.remove(doc.uriString)?.close()
+                pageBitmapCache.evictPrefix("${doc.uriString}#")
+                stagedTarget.copyTo(outputFile, overwrite = true)
+                stagedTarget.delete()
             }
             clearPendingOverlays()
             overlayMode = CanvasOverlayMode.NONE

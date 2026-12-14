@@ -29,7 +29,7 @@ At the top-right of the window, you can switch between two modes anytime:
 
 1. **Top Ribbon & Tabs:**
    - **Home:** Open, Save As, Print, and reading/view controls (document-only buttons stay hidden until a PDF is open).
-   - **Comment & Edit:** Add text, highlights, drawings, stamps, signatures, sticky notes, redactions, measurements, and forms.
+   - **Annotate & Sign:** Add text, highlights, pencil drawings, stamps, signatures, sticky notes, and true redactions (with specialized shapes, measurements, and fillable forms under **More (Beta)**).
    - **Organize:** Page Grid, Merge, Split, Delete, Crop & Resize, Lock Edits, Watermarks, Headers & Legal Numbering.
    - **Convert & OCR:** Make Scans Searchable, Export to Word/Excel/Images, Photos to PDF, Word & Clipboard to PDF, Create Blank PDF.
    - **Protect & Batch:** Compress PDF, Password Protect, Clean & Archive, Repair, Compare, Certificate Sign, QR Code, Batch Process, Workflows.
@@ -70,17 +70,18 @@ At the top-right of the window, you can switch between two modes anytime:
 | `Ctrl + S` | Save | `Ctrl + Tab` | Switch to next tab |
 | `Ctrl + Shift + S` | Save As | `Ctrl + Scroll` | Smooth zoom in / out |
 | `Ctrl + F` | Find text | `PageUp / PageDown` | Previous / Next page |
-| `Ctrl + P` | Print | `Delete` | Remove selected page |
+| `Ctrl + P` | Print | `Delete` | Delete selected annotation (or selected page) |
 | `F11` | Full Screen | `Esc` | Exit Full Screen |
 
 ---
 
-## 5. Editing, Annotating & Signing
+## 5. Annotating, Signing & Redacting
 
-1. Open the **Comment & Edit** tab on the ribbon.
-2. Pick a tool: **Add Text**, **Highlight**, **Underline**, **Strike**, **Pencil**, **Eraser**, **Stamp / Sign**, **Rectangle / Oval / Arrow / Polygon / Cloud**, **Sticky Note**, or **True Redact**.
-3. Click or drag on the page to place your markup.
-4. Click **Apply & Save** on the ribbon when ready to write your edits permanently into a PDF.
+1. Open the **Annotate & Sign** tab on the ribbon.
+2. Pick a core tool: **Hand**, **Select**, **Add Text** (click page to type; double-click to edit), **Highlight**, **Pencil**, **Stamp / Sign**, **Sticky Note**, or **True Redact**.
+3. In **Advanced** mode, you also get **Underline**, **Strike**, **Eraser**, **Rectangle**, **Oval**, **Arrow**, **Comments**, plus **More (Beta)** for **Polygon (Beta)**, **Cloud (Beta)**, **Measure Distance (Beta)**, **Measure Area (Beta)**, and **Fillable Forms (Beta)**.
+4. Click or drag on the page to place your markup, or press `Delete` to remove a selected annotation.
+5. Click **Apply & Save** on the ribbon when ready to write your edits permanently into a PDF.
 
 ### Signatures & Redaction
 - **Handwritten / Image Signature:** Open **Edit, Sign & Redact** → import or save a signature image in the Signature Vault, then click on the page to place it.

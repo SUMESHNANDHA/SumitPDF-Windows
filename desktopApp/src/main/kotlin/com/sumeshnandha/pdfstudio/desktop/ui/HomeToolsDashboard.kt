@@ -119,7 +119,7 @@ fun HomeToolsDashboard(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            "100% private & offline • Zero ads • All 25+ tools unlocked",
+                            "100% private & offline • Zero ads • Deterministic local PDF & OCR tools",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -218,14 +218,14 @@ fun HomeToolsDashboard(
                 Triple("Make Scans Searchable", "Recognize text in scanned PDFs", "ocr tess4j scan searchable text") to (Icons.Rounded.DocumentScanner to palette.textViolet to { state.refreshInstalledOcrPacks(); state.openToolInInspector(DesktopToolId.OCR_SEARCHABLE) }),
                 Triple("Convert PDF", "Export to Word, Excel & Text", "export convert docx xlsx csv epub html xml") to (Icons.Rounded.TableChart to palette.textViolet to { state.openToolInInspector(DesktopToolId.EXTRACT_CONVERT) }),
                 Triple("Files & Clipboard to PDF", "Convert documents or clipboard", "office docx xlsx pptx html clipboard") to (Icons.Rounded.ContentPaste to palette.scanCreate to { state.openToolInInspector(DesktopToolId.OFFICE_TO_PDF) }),
-                Triple("Edit, Sign & Redact", "Add text, signatures & blackout", "sign stamp markup highlight redact pencil") to (Icons.Rounded.Verified to palette.signCoral to { state.activeRibbonTab = RibbonTab.COMMENT_EDIT; state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT) }),
-                Triple("Fillable Forms", "Fill out or create form fields", "acroform form checkbox dropdown xfdf") to (Icons.Rounded.DynamicForm to palette.signCoral to { state.inspectActiveForms(); state.openToolInInspector(DesktopToolId.FORMS_DESIGNER) }),
+                Triple("Annotate, Sign & Redact", "Add text, signatures & blackout", "annotate sign stamp markup highlight redact pencil") to (Icons.Rounded.Verified to palette.signCoral to { state.activeRibbonTab = RibbonTab.COMMENT_EDIT; state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT) }),
+                Triple("Fillable Forms (Beta)", "Fill out or create form fields", "acroform form checkbox dropdown xfdf beta") to (Icons.Rounded.DynamicForm to palette.signCoral to { state.inspectActiveForms(); state.openToolInInspector(DesktopToolId.FORMS_DESIGNER) }),
                 Triple("Crop & Resize", "Trim margins, A4 or lock edits", "crop trim flatten normalize a4") to (Icons.Rounded.Crop to palette.combineArrange to { state.openToolInInspector(DesktopToolId.CROP_TRIM) }),
                 Triple("Page Numbers & Watermark", "Add headers, footers & stamps", "watermark header footer bates page numbers") to (Icons.Rounded.FormatListNumbered to palette.combineArrange to { state.openToolInInspector(DesktopToolId.WATERMARK_NUMBERS) }),
                 Triple("Photos to PDF", "PNG / JPG images to PDF", "images photos jpg png") to (Icons.Rounded.PhotoLibrary to palette.scanCreate to { state.openToolInInspector(DesktopToolId.IMAGES_TO_PDF) }),
                 Triple("Create Blank PDF", "Start from templates or notes", "create blank lined grid cornell markdown") to (Icons.Rounded.EditNote to palette.scanCreate to { state.openToolInInspector(DesktopToolId.CREATE_PDF) }),
                 Triple("PDF to Images", "Save pages as PNG or JPG", "images png jpg export") to (Icons.Rounded.Image to palette.textViolet to { state.openToolInInspector(DesktopToolId.PDF_TO_IMAGES) }),
-                Triple("Password Protect", "Lock or unlock with a password", "lock unlock password aes-256 permissions") to (Icons.Rounded.Lock to palette.shrinkProtect to { state.openToolInInspector(DesktopToolId.LOCK_UNLOCK) }),
+                Triple("Lock / Unlock PDF", "Add or remove a PDF password", "lock unlock remove password decrypt bank statement aes-256 permissions") to (Icons.Rounded.Lock to palette.shrinkProtect to { state.openToolInInspector(DesktopToolId.LOCK_UNLOCK) }),
                 Triple("Digital Certificate Sign", "Sign with .pfx / .p12 file", "x509 pkcs12 pfx p12 certificate digital signature") to (Icons.Rounded.VerifiedUser to palette.signCoral to { state.openToolInInspector(DesktopToolId.X509_SIGN) }),
                 Triple("Clean & Archive", "Remove hidden data & archive", "sanitize metadata purge pdf/a") to (Icons.Rounded.CleaningServices to palette.shrinkProtect to { state.openToolInInspector(DesktopToolId.METADATA_PDFA_REPAIR) }),
                 Triple("Repair Damaged PDF", "Fix corrupted or unreadable files", "repair recover fix damaged corrupt") to (Icons.Rounded.AutoFixHigh to palette.shrinkProtect to { state.openToolInInspector(DesktopToolId.METADATA_PDFA_REPAIR) }),
@@ -242,9 +242,9 @@ fun HomeToolsDashboard(
                 "Compress PDF",
                 "Make Scans Searchable",
                 "Convert PDF",
-                "Edit, Sign & Redact",
+                "Annotate, Sign & Redact",
                 "Photos to PDF",
-                "Password Protect"
+                "Lock / Unlock PDF"
             )
         }
         val filteredTools = remember(toolQuery, allToolEntries, state.isSimpleMode) {
@@ -266,7 +266,11 @@ fun HomeToolsDashboard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (state.isSimpleMode && toolQuery.isBlank()) "Essential Tools" else "All Tools", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    text = if (state.isSimpleMode && toolQuery.isBlank()) "Essential Tools" else "All Tools",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
                 if (state.isSimpleMode && toolQuery.isBlank()) {
                     TextButton(onClick = { state.updateSimpleMode(false) }, shape = RoundedCornerShape(6.dp)) {
                         Text("Show all ${allToolEntries.size} tools (Advanced)")

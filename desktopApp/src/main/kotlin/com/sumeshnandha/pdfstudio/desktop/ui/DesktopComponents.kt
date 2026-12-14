@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ViewSidebar
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material.icons.rounded.ZoomOut
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -76,6 +77,8 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -365,7 +368,7 @@ fun LeftDocumentRail(state: DesktopWorkspaceState) {
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.width(268.dp).fillMaxHeight()
+        modifier = Modifier.width(284.dp).fillMaxHeight()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -751,10 +754,10 @@ fun CenterPdfCanvas(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .offset { IntOffset(panOffset.x.roundToInt(), panOffset.y.roundToInt()) }
-                            .graphicsLayer(
-                                scaleX = doc.zoomFactor,
+                            .graphicsLayer {
+                                scaleX = doc.zoomFactor
                                 scaleY = doc.zoomFactor
-                            )
+                            }
                             .padding(24.dp)
                     ) {
                         state.primaryPageBitmap?.let { bmp ->
@@ -854,6 +857,8 @@ fun CenterPdfCanvas(
                                                 }
                                             } else {
                                                 var resizing = false
+                                                var lastTapId: String? = null
+                                                var lastTapAtMs = 0L
                                                 detectDragGestures(
                                                     onDragStart = { start ->
                                                         state.clearTextSelection()
@@ -862,10 +867,22 @@ fun CenterPdfCanvas(
                                                         state.selectOverlayAt(nx, ny)
                                                         val selId = state.selectedOverlayId
                                                         if (selId == null) {
+                                                            lastTapId = null
                                                             val pt = NormalizedPoint(nx, ny)
                                                             dragSelStart = pt
                                                             dragSelEnd = pt
                                                         } else {
+                                                            val now = System.currentTimeMillis()
+                                                            if (selId == lastTapId && now - lastTapAtMs <= 420L) {
+                                                                lastTapId = null
+                                                                when {
+                                                                    state.pendingTextEdits.any { it.id == selId } -> state.editTextOverlayById(selId)
+                                                                    state.pendingStickyNotes.any { it.id == selId } -> state.editStickyNoteById(selId)
+                                                                }
+                                                            } else {
+                                                                lastTapId = selId
+                                                                lastTapAtMs = now
+                                                            }
                                                             dragSelStart = null
                                                             dragSelEnd = null
                                                             val selSig = state.pendingAnnotations.filterIsInstance<com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem.SignatureStamp>().firstOrNull { it.id == selId }
@@ -963,9 +980,23 @@ fun CenterPdfCanvas(
                                             val lw = kotlin.math.abs(boxEnd.x - boxStart.x) * size.width
                                             val lh = kotlin.math.abs(boxEnd.y - boxStart.y) * size.height
                                             when (state.overlayMode) {
-                                                CanvasOverlayMode.REDACT_BOX -> drawRect(Color.Black.copy(alpha = 0.65f), Offset(lx, ly), androidx.compose.ui.geometry.Size(lw, lh))
+                                                CanvasOverlayMode.REDACT_BOX -> {
+                                                    drawRect(Color(0xFFDC2626).copy(alpha = 0.25f), Offset(lx, ly), androidx.compose.ui.geometry.Size(lw, lh))
+                                                    drawRect(Color(0xFFDC2626), Offset(lx, ly), androidx.compose.ui.geometry.Size(lw, lh), style = Stroke(width = 2f))
+                                                }
                                                 CanvasOverlayMode.HIGHLIGHT -> drawRect(Color(0x55FFEB3B), Offset(lx, ly), androidx.compose.ui.geometry.Size(lw, lh))
-                                                CanvasOverlayMode.SHAPE_ARROW -> drawLine(Color(0xFFBE123C), Offset(boxStart.x * size.width, boxStart.y * size.height), Offset(boxEnd.x * size.width, boxEnd.y * size.height), strokeWidth = 2.5f)
+                                                CanvasOverlayMode.SHAPE_OVAL -> drawOval(Color(0xFFBE123C), Offset(lx, ly), androidx.compose.ui.geometry.Size(lw, lh), style = Stroke(width = 2.5f))
+                                                CanvasOverlayMode.SHAPE_ARROW -> {
+                                                    val sx = boxStart.x * size.width
+                                                    val sy = boxStart.y * size.height
+                                                    val ex = boxEnd.x * size.width
+                                                    val ey = boxEnd.y * size.height
+                                                    drawLine(Color(0xFFBE123C), Offset(sx, sy), Offset(ex, ey), strokeWidth = 2.5f)
+                                                    val angle = kotlin.math.atan2((ey - sy).toDouble(), (ex - sx).toDouble())
+                                                    val head = 14.0
+                                                    drawLine(Color(0xFFBE123C), Offset(ex, ey), Offset((ex - head * kotlin.math.cos(angle - 0.45)).toFloat(), (ey - head * kotlin.math.sin(angle - 0.45)).toFloat()), strokeWidth = 2.5f)
+                                                    drawLine(Color(0xFFBE123C), Offset(ex, ey), Offset((ex - head * kotlin.math.cos(angle + 0.45)).toFloat(), (ey - head * kotlin.math.sin(angle + 0.45)).toFloat()), strokeWidth = 2.5f)
+                                                }
                                                 else -> drawRect(Color(0xFF0D9488), Offset(lx, ly), androidx.compose.ui.geometry.Size(lw, lh), style = Stroke(width = 2f))
                                             }
                                         }
@@ -1001,19 +1032,6 @@ fun CenterPdfCanvas(
                                                 start = Offset(p1.x * size.width, p1.y * size.height),
                                                 end = Offset(p2.x * size.width, p2.y * size.height),
                                                 strokeWidth = 2.5f
-                                            )
-                                        }
-                                        state.pendingTextEdits.filter { it.pageIndex == page }.forEach { t ->
-                                            drawRect(
-                                                color = Color.White.copy(alpha = 0.92f),
-                                                topLeft = Offset(t.normalizedX * size.width, t.normalizedY * size.height),
-                                                size = androidx.compose.ui.geometry.Size(t.normalizedWidth * size.width, t.normalizedHeight * size.height)
-                                            )
-                                            drawRect(
-                                                color = Color(0xFF0D9488),
-                                                topLeft = Offset(t.normalizedX * size.width, t.normalizedY * size.height),
-                                                size = androidx.compose.ui.geometry.Size(t.normalizedWidth * size.width, t.normalizedHeight * size.height),
-                                                style = Stroke(width = 1.5f)
                                             )
                                         }
                                         state.pendingShapes.filter { it.pageIndex == page }.forEach { s ->
@@ -1053,6 +1071,13 @@ fun CenterPdfCanvas(
                                                     size = androidx.compose.ui.geometry.Size(kotlin.math.abs(ex - sx), kotlin.math.abs(ey - sy)),
                                                     style = Stroke(width = 2.5f)
                                                 )
+                                                ShapeKind.ARROW -> {
+                                                    drawLine(Color(0xFFBE123C), Offset(sx, sy), Offset(ex, ey), strokeWidth = 2.5f)
+                                                    val angle = kotlin.math.atan2((ey - sy).toDouble(), (ex - sx).toDouble())
+                                                    val head = 14.0
+                                                    drawLine(Color(0xFFBE123C), Offset(ex, ey), Offset((ex - head * kotlin.math.cos(angle - 0.45)).toFloat(), (ey - head * kotlin.math.sin(angle - 0.45)).toFloat()), strokeWidth = 2.5f)
+                                                    drawLine(Color(0xFFBE123C), Offset(ex, ey), Offset((ex - head * kotlin.math.cos(angle + 0.45)).toFloat(), (ey - head * kotlin.math.sin(angle + 0.45)).toFloat()), strokeWidth = 2.5f)
+                                                }
                                                 else -> drawLine(
                                                     color = Color(0xFFBE123C),
                                                     start = Offset(sx, sy),
@@ -1078,11 +1103,22 @@ fun CenterPdfCanvas(
                                             }
                                         }
                                         state.pendingStickyNotes.filter { it.pageIndex == page }.forEach { n ->
+                                            val nx = n.normalizedX * size.width
+                                            val ny = n.normalizedY * size.height
                                             drawRect(
-                                                color = Color(0xFFFCD34D),
-                                                topLeft = Offset(n.normalizedX * size.width, n.normalizedY * size.height),
-                                                size = androidx.compose.ui.geometry.Size(22f, 22f)
+                                                color = Color(0xFFFEF08A),
+                                                topLeft = Offset(nx, ny),
+                                                size = androidx.compose.ui.geometry.Size(24f, 24f)
                                             )
+                                            drawRect(
+                                                color = if (n.id == state.selectedOverlayId) Color(0xFF0D9488) else Color(0xFFB45309),
+                                                topLeft = Offset(nx, ny),
+                                                size = androidx.compose.ui.geometry.Size(24f, 24f),
+                                                style = Stroke(width = if (n.id == state.selectedOverlayId) 2.5f else 1.5f)
+                                            )
+                                            drawLine(Color(0xFF92400E), Offset(nx + 5f, ny + 8f), Offset(nx + 19f, ny + 8f), strokeWidth = 1.6f)
+                                            drawLine(Color(0xFF92400E), Offset(nx + 5f, ny + 13f), Offset(nx + 19f, ny + 13f), strokeWidth = 1.6f)
+                                            drawLine(Color(0xFF92400E), Offset(nx + 5f, ny + 18f), Offset(nx + 14f, ny + 18f), strokeWidth = 1.6f)
                                         }
                                         state.pendingTextEdits.filter { it.pageIndex == page }.forEach { t ->
                                             val tl = Offset(t.normalizedX * size.width, t.normalizedY * size.height)
@@ -1103,6 +1139,13 @@ fun CenterPdfCanvas(
                                                 style = TextStyle(color = Color(0xFF181614), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                                             )
                                             drawText(measured, topLeft = Offset(tl.x + 4f, tl.y + 3f))
+                                            if (t.id == state.selectedOverlayId) {
+                                                drawRect(
+                                                    color = Color(0xFF0D9488),
+                                                    topLeft = Offset(tl.x + sz.width - 6f, tl.y + sz.height - 6f),
+                                                    size = androidx.compose.ui.geometry.Size(12f, 12f)
+                                                )
+                                            }
                                         }
                                         state.pendingAnnotations.filter { it.pageIndex == page }.forEach { a ->
                                             when (a) {
@@ -1147,10 +1190,18 @@ fun CenterPdfCanvas(
                                             }
                                         }
                                         state.pendingRedactions[page].orEmpty().forEach { r ->
+                                            val tl = Offset(r.left * size.width, r.top * size.height)
+                                            val sz = androidx.compose.ui.geometry.Size(r.width * size.width, r.height * size.height)
                                             drawRect(
-                                                color = Color.Black.copy(alpha = 0.85f),
-                                                topLeft = Offset(r.left * size.width, r.top * size.height),
-                                                size = androidx.compose.ui.geometry.Size(r.width * size.width, r.height * size.height)
+                                                color = Color(0xFFDC2626).copy(alpha = 0.25f),
+                                                topLeft = tl,
+                                                size = sz
+                                            )
+                                            drawRect(
+                                                color = Color(0xFFDC2626),
+                                                topLeft = tl,
+                                                size = sz,
+                                                style = Stroke(width = 2f)
                                             )
                                         }
                                         state.pendingMeasurements.filter { it.pageIndex == page }.forEach { m ->
@@ -1241,6 +1292,68 @@ fun CenterPdfCanvas(
                                     modifier = Modifier.height(680.dp)
                                 )
                             }
+                        }
+                        state.textBoxPrompt?.let { prompt ->
+                            var draftText by remember(prompt) { mutableStateOf(prompt.initialText) }
+                            val focusReq = remember { FocusRequester() }
+                            LaunchedEffect(prompt) {
+                                focusReq.requestFocus()
+                            }
+                            AlertDialog(
+                                onDismissRequest = { state.textBoxPrompt = null },
+                                shape = RoundedCornerShape(12.dp),
+                                title = {
+                                    Text(
+                                        when {
+                                            prompt.isStickyNote && prompt.existingId != null -> "Edit Sticky Note"
+                                            prompt.isStickyNote -> "Add Sticky Note"
+                                            prompt.existingId != null -> "Edit Text Box"
+                                            else -> "Add Text to Page"
+                                        }
+                                    )
+                                },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            if (prompt.isStickyNote) {
+                                                "Type your comment note. Double-click the note badge anytime to edit it."
+                                            } else {
+                                                "Type the text to place on the page. You can drag, resize, or double-click it anytime."
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        OutlinedTextField(
+                                            value = draftText,
+                                            onValueChange = { draftText = it },
+                                            placeholder = { Text(if (prompt.isStickyNote) "Enter comment..." else "Enter text...") },
+                                            singleLine = false,
+                                            maxLines = 4,
+                                            modifier = Modifier.fillMaxWidth().focusRequester(focusReq)
+                                        )
+                                    }
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = { state.confirmTextBoxPrompt(draftText) },
+                                        enabled = draftText.isNotBlank(),
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            when {
+                                                prompt.existingId != null -> "Update"
+                                                prompt.isStickyNote -> "Place Note"
+                                                else -> "Place Text"
+                                            }
+                                        )
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { state.textBoxPrompt = null }) {
+                                        Text("Cancel")
+                                    }
+                                }
+                            )
                         }
 
                         if (doc.isBookSpread && state.secondaryPageBitmap != null) {

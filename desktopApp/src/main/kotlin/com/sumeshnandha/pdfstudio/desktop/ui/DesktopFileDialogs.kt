@@ -1,81 +1,81 @@
 package com.sumeshnandha.pdfstudio.desktop.ui
 
+import java.awt.FileDialog
+import java.awt.Frame
 import java.io.File
-import java.util.concurrent.TimeUnit
+import java.io.FilenameFilter
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.swing.JFileChooser
+import javax.swing.UIManager
 
 object DesktopFileDialogs {
 
+    private val isDialogOpen = AtomicBoolean(false)
+
     fun pickFile(title: String, vararg extensions: String): File? {
-        val extFilter = if (extensions.isEmpty()) {
-            "All Files (*.*)|*.*"
-        } else {
-            val pats = extensions.joinToString(";") { "*.$it" }
-            "${extensions.joinToString(", ") { it.uppercase() }} ($pats)|$pats|All Files (*.*)|*.*"
-        }
-        val safeTitle = title.replace("'", "''")
-        val script = """
-            Add-Type -AssemblyName System.Windows.Forms
-            ${'$'}dlg = New-Object System.Windows.Forms.OpenFileDialog
-            ${'$'}dlg.Title = '$safeTitle'
-            ${'$'}dlg.Filter = '$extFilter'
-            ${'$'}dlg.AutoUpgradeEnabled = ${'$'}true
-            if (${'$'}dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
-                Write-Output ${'$'}dlg.FileName
+        if (!isDialogOpen.compareAndSet(false, true)) return null
+        return try {
+            val owner = activeFrame()
+            val dlg = FileDialog(owner, title, FileDialog.LOAD).apply {
+                if (extensions.isNotEmpty()) {
+                    val allowed = extensions.map { it.lowercase() }.toSet()
+                    file = extensions.joinToString(";") { "*.$it" }
+                    filenameFilter = FilenameFilter { _, name ->
+                        name.substringAfterLast('.', "").lowercase() in allowed
+                    }
+                }
+                isVisible = true
             }
-        """.trimIndent()
-        return runPickerScript(script)?.let(::File)
+            val dir = dlg.directory
+            val file = dlg.file
+            if (dir != null && file != null) File(dir, file) else null
+        } finally {
+            isDialogOpen.set(false)
+        }
     }
 
     fun saveFile(title: String, defaultName: String, extension: String = "pdf"): File? {
-        val safeTitle = title.replace("'", "''")
-        val safeName = defaultName.replace("'", "''")
-        val extUpper = extension.uppercase()
-        val script = """
-            Add-Type -AssemblyName System.Windows.Forms
-            ${'$'}dlg = New-Object System.Windows.Forms.SaveFileDialog
-            ${'$'}dlg.Title = '$safeTitle'
-            ${'$'}dlg.FileName = '$safeName'
-            ${'$'}dlg.Filter = '$extUpper (*.$extension)|*.$extension|All Files (*.*)|*.*'
-            ${'$'}dlg.AutoUpgradeEnabled = ${'$'}true
-            if (${'$'}dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
-                Write-Output ${'$'}dlg.FileName
+        if (!isDialogOpen.compareAndSet(false, true)) return null
+        return try {
+            val owner = activeFrame()
+            val dlg = FileDialog(owner, title, FileDialog.SAVE).apply {
+                file = defaultName
+                isVisible = true
             }
-        """.trimIndent()
-        val chosen = runPickerScript(script)?.let(::File) ?: return null
-        return if (extension.isNotBlank() && !chosen.extension.equals(extension, ignoreCase = true)) {
-            File(chosen.parentFile, "${chosen.name}.$extension")
-        } else {
-            chosen
+            val dir = dlg.directory
+            val file = dlg.file
+            if (dir == null || file == null) return null
+            val chosen = File(dir, file)
+            if (extension.isNotBlank() && !chosen.extension.equals(extension, ignoreCase = true)) {
+                File(chosen.parentFile, "${chosen.name}.$extension")
+            } else {
+                chosen
+            }
+        } finally {
+            isDialogOpen.set(false)
         }
     }
 
     fun pickFolder(title: String): File? {
-        val safeTitle = title.replace("'", "''")
-        val script = """
-            Add-Type -AssemblyName System.Windows.Forms
-            ${'$'}dlg = New-Object System.Windows.Forms.FolderBrowserDialog
-            ${'$'}dlg.Description = '$safeTitle'
-            ${'$'}dlg.UseDescriptionForTitle = ${'$'}true
-            ${'$'}dlg.ShowNewFolderButton = ${'$'}true
-            if (${'$'}dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
-                Write-Output ${'$'}dlg.SelectedPath
+        if (!isDialogOpen.compareAndSet(false, true)) return null
+        return try {
+            runCatching { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) }
+            val chooser = JFileChooser().apply {
+                dialogTitle = title
+                fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+                isAcceptAllFileFilterUsed = false
             }
-        """.trimIndent()
-        return runPickerScript(script)?.let(::File)
+            if (chooser.showOpenDialog(activeFrame()) == JFileChooser.APPROVE_OPTION) {
+                chooser.selectedFile
+            } else {
+                null
+            }
+        } finally {
+            isDialogOpen.set(false)
+        }
     }
 
-    private fun runPickerScript(script: String): String? {
-        return runCatching {
-            val proc = ProcessBuilder("powershell.exe", "-NoProfile", "-STA", "-Command", script)
-                .redirectErrorStream(false)
-                .start()
-            val finished = proc.waitFor(120, TimeUnit.SECONDS)
-            if (!finished) {
-                proc.destroyForcibly()
-                return null
-            }
-            val path = proc.inputStream.bufferedReader().readText().trim()
-            path.ifEmpty { null }
-        }.getOrNull()
-    }
+    private fun activeFrame(): Frame? =
+        Frame.getFrames().firstOrNull { it.isVisible && it.isActive }
+            ?: Frame.getFrames().firstOrNull { it.isVisible }
 }
