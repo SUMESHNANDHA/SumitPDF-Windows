@@ -75,6 +75,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -87,8 +88,11 @@ import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -361,15 +365,15 @@ fun LeftDocumentRail(state: DesktopWorkspaceState) {
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.width(264.dp).fillMaxHeight()
+        modifier = Modifier.width(268.dp).fillMaxHeight()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 LeftRailTab.entries.forEach { tab ->
                     val selected = state.leftRailTab == tab
@@ -381,7 +385,7 @@ fun LeftDocumentRail(state: DesktopWorkspaceState) {
                             .clickable { state.leftRailTab = tab }
                     ) {
                         Box(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -644,6 +648,7 @@ fun CenterPdfCanvas(
     Box(
         modifier = modifier
             .fillMaxHeight()
+            .clipToBounds()
             .background(MaterialTheme.colorScheme.background)
             .onPointerEvent(PointerEventType.Scroll) { event ->
                 val scrollDelta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
@@ -713,11 +718,26 @@ fun CenterPdfCanvas(
                 var activeInkPoints by remember(doc.currentPage) { mutableStateOf<List<NormalizedPoint>>(emptyList()) }
                 var dragSelStart by remember(doc.currentPage) { mutableStateOf<NormalizedPoint?>(null) }
                 var dragSelEnd by remember(doc.currentPage) { mutableStateOf<NormalizedPoint?>(null) }
+                var dragBoxStart by remember(doc.currentPage) { mutableStateOf<NormalizedPoint?>(null) }
+                var dragBoxEnd by remember(doc.currentPage) { mutableStateOf<NormalizedPoint?>(null) }
+                val textMeasurer = rememberTextMeasurer()
+                val dragBoxModes = setOf(
+                    CanvasOverlayMode.HIGHLIGHT,
+                    CanvasOverlayMode.UNDERLINE,
+                    CanvasOverlayMode.STRIKETHROUGH,
+                    CanvasOverlayMode.SQUIGGLY,
+                    CanvasOverlayMode.SHAPE_RECT,
+                    CanvasOverlayMode.SHAPE_OVAL,
+                    CanvasOverlayMode.SHAPE_CALLOUT,
+                    CanvasOverlayMode.SHAPE_CLOUD,
+                    CanvasOverlayMode.SHAPE_ARROW,
+                    CanvasOverlayMode.REDACT_BOX
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .pointerInput(doc.uriString, doc.zoomFactor, state.overlayMode) {
-                            if (state.overlayMode != CanvasOverlayMode.INK_PENCIL) {
+                            if (state.overlayMode == CanvasOverlayMode.HAND) {
                                 detectDragGestures { change, dragAmount ->
                                     change.consume()
                                     panOffset += dragAmount
@@ -749,7 +769,9 @@ fun CenterPdfCanvas(
                                         .height(680.dp)
                                         .aspectRatio(ratio)
                                         .pointerInput(state.overlayMode, doc.currentPage) {
-                                            if (state.overlayMode == CanvasOverlayMode.INK_PENCIL) {
+                                            if (state.overlayMode == CanvasOverlayMode.HAND) {
+                                                // Let outer HAND pan handler move the page
+                                            } else if (state.overlayMode == CanvasOverlayMode.INK_PENCIL) {
                                                 detectDragGestures(
                                                     onDragStart = { start ->
                                                         activeInkPoints = listOf(
@@ -772,6 +794,57 @@ fun CenterPdfCanvas(
                                                         activeInkPoints = emptyList()
                                                     },
                                                     onDragCancel = { activeInkPoints = emptyList() }
+                                                )
+                                            } else if (state.overlayMode in dragBoxModes) {
+                                                detectDragGestures(
+                                                    onDragStart = { start ->
+                                                        val pt = NormalizedPoint(
+                                                            (start.x / size.width.toFloat()).coerceIn(0f, 1f),
+                                                            (start.y / size.height.toFloat()).coerceIn(0f, 1f)
+                                                        )
+                                                        dragBoxStart = pt
+                                                        dragBoxEnd = pt
+                                                    },
+                                                    onDrag = { change, _ ->
+                                                        change.consume()
+                                                        dragBoxEnd = NormalizedPoint(
+                                                            (change.position.x / size.width.toFloat()).coerceIn(0f, 1f),
+                                                            (change.position.y / size.height.toFloat()).coerceIn(0f, 1f)
+                                                        )
+                                                    },
+                                                    onDragEnd = {
+                                                        val s = dragBoxStart
+                                                        val e = dragBoxEnd
+                                                        dragBoxStart = null
+                                                        dragBoxEnd = null
+                                                        if (s != null && e != null) {
+                                                            if (kotlin.math.abs(e.x - s.x) < 0.012f && kotlin.math.abs(e.y - s.y) < 0.012f) {
+                                                                state.addCanvasOverlayAt(s.x, s.y)
+                                                            } else {
+                                                                state.addDragOverlayBox(s.x, s.y, e.x, e.y)
+                                                            }
+                                                        }
+                                                    },
+                                                    onDragCancel = {
+                                                        dragBoxStart = null
+                                                        dragBoxEnd = null
+                                                    }
+                                                )
+                                            } else if (state.overlayMode == CanvasOverlayMode.SHAPE_POLYGON ||
+                                                state.overlayMode == CanvasOverlayMode.MEASURE_PERIMETER ||
+                                                state.overlayMode == CanvasOverlayMode.MEASURE_AREA
+                                            ) {
+                                                detectTapGestures(
+                                                    onTap = { offset ->
+                                                        val nx = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                                        val ny = (offset.y / size.height.toFloat()).coerceIn(0f, 1f)
+                                                        state.addCanvasOverlayAt(nx, ny)
+                                                    },
+                                                    onDoubleTap = {
+                                                        if (state.activePolygonPoints.size >= 3) {
+                                                            state.finishPolygonOrArea()
+                                                        }
+                                                    }
                                                 )
                                             } else if (state.overlayMode != CanvasOverlayMode.NONE) {
                                                 detectTapGestures { offset ->
@@ -881,6 +954,20 @@ fun CenterPdfCanvas(
                                                 topLeft = Offset(lx, ly),
                                                 size = androidx.compose.ui.geometry.Size(lw, lh)
                                             )
+                                        }
+                                        val boxStart = dragBoxStart
+                                        val boxEnd = dragBoxEnd
+                                        if (boxStart != null && boxEnd != null) {
+                                            val lx = minOf(boxStart.x, boxEnd.x) * size.width
+                                            val ly = minOf(boxStart.y, boxEnd.y) * size.height
+                                            val lw = kotlin.math.abs(boxEnd.x - boxStart.x) * size.width
+                                            val lh = kotlin.math.abs(boxEnd.y - boxStart.y) * size.height
+                                            when (state.overlayMode) {
+                                                CanvasOverlayMode.REDACT_BOX -> drawRect(Color.Black.copy(alpha = 0.65f), Offset(lx, ly), androidx.compose.ui.geometry.Size(lw, lh))
+                                                CanvasOverlayMode.HIGHLIGHT -> drawRect(Color(0x55FFEB3B), Offset(lx, ly), androidx.compose.ui.geometry.Size(lw, lh))
+                                                CanvasOverlayMode.SHAPE_ARROW -> drawLine(Color(0xFFBE123C), Offset(boxStart.x * size.width, boxStart.y * size.height), Offset(boxEnd.x * size.width, boxEnd.y * size.height), strokeWidth = 2.5f)
+                                                else -> drawRect(Color(0xFF0D9488), Offset(lx, ly), androidx.compose.ui.geometry.Size(lw, lh), style = Stroke(width = 2f))
+                                            }
                                         }
                                         state.pendingMarkups.filter { it.pageIndex == page }.forEach { m ->
                                             val lx = m.normalizedX * size.width
@@ -997,14 +1084,49 @@ fun CenterPdfCanvas(
                                                 size = androidx.compose.ui.geometry.Size(22f, 22f)
                                             )
                                         }
+                                        state.pendingTextEdits.filter { it.pageIndex == page }.forEach { t ->
+                                            val tl = Offset(t.normalizedX * size.width, t.normalizedY * size.height)
+                                            val sz = androidx.compose.ui.geometry.Size(t.normalizedWidth * size.width, t.normalizedHeight * size.height)
+                                            drawRect(
+                                                color = Color.White.copy(alpha = 0.85f),
+                                                topLeft = tl,
+                                                size = sz
+                                            )
+                                            drawRect(
+                                                color = if (t.id == state.selectedOverlayId) Color(0xFF0D9488) else Color(0xFF4338CA),
+                                                topLeft = tl,
+                                                size = sz,
+                                                style = Stroke(width = 1.5f)
+                                            )
+                                            val measured = textMeasurer.measure(
+                                                text = t.replacementText,
+                                                style = TextStyle(color = Color(0xFF181614), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                            )
+                                            drawText(measured, topLeft = Offset(tl.x + 4f, tl.y + 3f))
+                                        }
                                         state.pendingAnnotations.filter { it.pageIndex == page }.forEach { a ->
                                             when (a) {
-                                                is com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem.TextStamp -> drawRect(
-                                                    color = if (a.id == state.selectedOverlayId) Color(0xFF0D9488) else Color(0xFFBE123C),
-                                                    topLeft = Offset(a.normalizedX * size.width, a.normalizedY * size.height),
-                                                    size = androidx.compose.ui.geometry.Size(96f, 28f),
-                                                    style = Stroke(width = if (a.id == state.selectedOverlayId) 3f else 2f)
-                                                )
+                                                is com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem.TextStamp -> {
+                                                    val tl = Offset(a.normalizedX * size.width, a.normalizedY * size.height)
+                                                    val measured = textMeasurer.measure(
+                                                        text = a.text,
+                                                        style = TextStyle(color = Color(0xFFBE123C), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                    )
+                                                    val w = (measured.size.width + 16f).coerceAtLeast(86f)
+                                                    val h = (measured.size.height + 10f).coerceAtLeast(26f)
+                                                    drawRect(
+                                                        color = Color(0xFFFFE4E6).copy(alpha = 0.7f),
+                                                        topLeft = tl,
+                                                        size = androidx.compose.ui.geometry.Size(w, h)
+                                                    )
+                                                    drawRect(
+                                                        color = if (a.id == state.selectedOverlayId) Color(0xFF0D9488) else Color(0xFFBE123C),
+                                                        topLeft = tl,
+                                                        size = androidx.compose.ui.geometry.Size(w, h),
+                                                        style = Stroke(width = if (a.id == state.selectedOverlayId) 3f else 2f)
+                                                    )
+                                                    drawText(measured, topLeft = Offset(tl.x + 8f, tl.y + 5f))
+                                                }
                                                 is com.sumeshnandha.pdfstudio.domain.model.PdfAnnotationItem.SignatureStamp -> {
                                                     val tl = Offset(a.normalizedX * size.width, a.normalizedY * size.height)
                                                     val sz = androidx.compose.ui.geometry.Size(a.normalizedWidth * size.width, a.normalizedHeight * size.height)

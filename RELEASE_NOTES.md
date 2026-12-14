@@ -1,16 +1,11 @@
-## SumitPDF for Windows v1.3.0
+## SumitPDF for Windows v1.3.1
 
 ### Highlights
-- **Select & Act on Text Anywhere:** Drag across text on any PDF page to pop up a quick toolbar with **Copy**, **Highlight**, **Underline**, and **Find**.
-- **Smarter Office & Clipboard Conversion:** Automatically picks Landscape for spreadsheets and presentations (and Portrait for documents) with a manual override, and warns you upfront if a file is encrypted or protected.
-- **More Paper Templates & QR Codes:** Added **Cornell Notes** and **Music Staff** templates with selectable paper tint (White or Warm Cream) and line spacing, plus **Wi-Fi** and **Contact vCard** builders in **QR Code Studio**.
-- **Built-In Image Resizer & Converter:** Resize, compress, and convert batches of images (`PNG`, `JPG`, `WEBP`) right inside **Photos to PDF**.
-- **Cleaner Light & Dark Themes:** Streamlined to two crisp themes (**Light** and **Dark**) with a 1-click toggle in the top bar.
-- **Scanned-PDF Helper & Dynamic Stamps:** Automatically detects scanned PDFs in **Convert PDF** with a 1-click **Run Searchable OCR First** button, and adds 1-tap dated stamps (`APPROVED`, `CONFIDENTIAL`, `DRAFT`, `PAID`, `DATE`).
-- **Faster, More Reliable Merging:** Improved handling for large PDFs and empty-file protection so merges never fail unexpectedly.
+- **Dedicated Hand Tool (No Accidental Page Sliding):** Added an explicit **Hand** tool next to **Select** on the ribbon so dragging only pans the page when **Hand** is active—never while selecting text, highlighting, drawing shapes, or redacting.
+- **Drag-to-Draw Redactions, Highlights & Shapes:** Click and drag directly on any page to size **True Redact** boxes, **Highlights**, **Underlines**, **Strikethroughs**, **Rectangles**, **Ovals**, **Arrows**, and **Clouds** cleanly.
+- **Live Stamp & Text Preview + Undo (`Ctrl+Z`):** Stamp labels (like `APPROVED — 2026-12-14`) and text overlays now render visibly inside their preview boxes on the page, with 1-click **Undo (`Ctrl+Z`)** and **Clear** controls.
+- **Crisp Windows 11 Tool Controls:** Replaced oversized pill buttons and wrapped labels in tool panels with clean, single-line segmented controls and `6.dp` Windows 11 buttons, and removed unsupported `WEBP` export from Image Lab (`PNG` and `JPG` work 100% natively).
 
 ### Technical Notes
-- **Compose Desktop UI & Reactivity:** Converted `DesktopWorkspaceState.activeTabUri` from a `StateFlow.value` getter into a Compose `mutableStateOf<String?>` so `DesktopRibbonBar` and `BottomStatusBar` recompose reliably under Strong Skipping Mode; added `TextSelectionState` + `PDFTextStripperByArea` region extraction (`PdfBoxDesktopSession.extractTextInNormalizedRect`), fixed floating selection bar right-edge clamping, and switched `LeftDocumentRail` tabs to single-line `horizontalScroll`.
-- **Theme & Preferences:** Simplified `AppThemeMode` to `LIGHT` and `DARK` (unified `#000000` / `#0A0B0E` / `#2DD4BF` palette) with backward-compatible mapping of legacy `AMOLED_BLACK` preferences in `DesktopPreferences`.
-- **PDF / Office / Image Engines:** Added `DesktopDocToPdfConverter.isEncryptedOrDrmProtected` (OLE2 `EncryptedPackage` / `EncryptionInfo` check) and `landscapeOverride`; added `DesktopPdfManipulator.batchConvertImages`; hardened `mergePdfs` with `MemoryUsageSetting.setupMixed(64 MB)` + 0-byte file validation and excluded the newly mirrored file from `DesktopIndexedCache.trimIndexedCacheIfNeeded`.
-- **Verification:** Added Phase 2 and merge-guard tests in `DesktopEndToEndAuditTest` (`:shared:desktopTest` and `:desktopApp:desktopTest` passing).
+- **Canvas Interaction & Rendering (`DesktopComponents.kt`, `DesktopWorkspaceState.kt`):** Added `CanvasOverlayMode.HAND`, scoped outer canvas `detectDragGestures` strictly to `HAND`, added `addDragOverlayBox` with live drag previews for box/line markups and redactions, added double-tap completion for polygons/area measurements, added `pendingUndoStack` (`undoLastPendingEdit` / `clearPendingEdits` + `Ctrl+Z` in `Main.kt`), rendered `TextStamp` and `PdfTextEditItem` text via `TextMeasurer.drawText`, added `.clipToBounds()` on `CenterPdfCanvas`, and tightened `LeftDocumentRail` tab padding so all 5 tabs fit.
+- **Fluent Controls (`DesktopToolsPanel.kt`):** Replaced Material 3 pill `Button`/`OutlinedButton` defaults with `6.dp` Fluent wrappers and `FluentSegmentedRow` (`maxLines = 1, softWrap = false`), replaced the duplicate 13-button list in `Edit, Sign & Redact` with a contextual Active Tool + Undo/Clear header, and removed `WEBP` from Image Lab UI.

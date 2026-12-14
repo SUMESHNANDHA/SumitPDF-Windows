@@ -9,11 +9,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,13 +26,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,8 +44,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.sumeshnandha.pdfstudio.desktop.CanvasOverlayMode
 import com.sumeshnandha.pdfstudio.desktop.DesktopToolId
 import com.sumeshnandha.pdfstudio.desktop.DesktopWorkspaceState
@@ -216,7 +220,6 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 )
                 Button(
                     onClick = { pickFile("Open PDF", "pdf")?.let { state.openFile(it) } },
-                    shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Open PDF")
@@ -825,11 +828,42 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
         }
 
         DesktopToolId.SIGN_MARKUP_REDACT -> {
-            Text(
-                "Select a mode below, then click anywhere on the PDF page to place it:",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            val modeLabel = when (state.overlayMode) {
+                CanvasOverlayMode.HAND -> "Hand (Drag to Pan Page)"
+                CanvasOverlayMode.NONE -> "Select (Drag Text)"
+                CanvasOverlayMode.TEXT_NOTE -> "Add Text (Click Page)"
+                CanvasOverlayMode.HIGHLIGHT -> "Highlight (Drag Box)"
+                CanvasOverlayMode.UNDERLINE -> "Underline (Drag Box)"
+                CanvasOverlayMode.STRIKETHROUGH -> "Strike (Drag Box)"
+                CanvasOverlayMode.SQUIGGLY -> "Squiggly (Drag Box)"
+                CanvasOverlayMode.INK_PENCIL -> "Pencil (Freehand Drag)"
+                CanvasOverlayMode.INK_ERASER -> "Eraser (Click Markup)"
+                CanvasOverlayMode.STAMP -> "Stamp (Click Page)"
+                CanvasOverlayMode.SIGNATURE_IMAGE -> "Signature (Click Page)"
+                CanvasOverlayMode.SHAPE_RECT -> "Rectangle (Drag Box)"
+                CanvasOverlayMode.SHAPE_OVAL -> "Oval (Drag Box)"
+                CanvasOverlayMode.SHAPE_ARROW -> "Arrow (Drag Line)"
+                CanvasOverlayMode.SHAPE_CALLOUT -> "Callout (Drag Box)"
+                CanvasOverlayMode.SHAPE_POLYGON -> "Polygon (Click, Double-Click Finish)"
+                CanvasOverlayMode.SHAPE_CLOUD -> "Cloud (Drag Box)"
+                CanvasOverlayMode.STICKY_NOTE -> "Sticky Note (Click Page)"
+                CanvasOverlayMode.REDACT_BOX -> "True Redact (Drag Blackout Box)"
+                CanvasOverlayMode.MEASURE_DISTANCE -> "Measure Distance (2 Clicks)"
+                CanvasOverlayMode.MEASURE_PERIMETER, CanvasOverlayMode.MEASURE_AREA -> "Measure Area (Click, Double-Click Finish)"
+                CanvasOverlayMode.FORM_FIELD -> "Form Field (Click Page)"
+            }
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(6.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Active Tool", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(modeLabel, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    Text("Pick any tool from the Comment & Edit ribbon.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             OutlinedTextField(
                 value = state.overlayLabelText,
                 onValueChange = { state.overlayLabelText = it },
@@ -837,26 +871,18 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            listOf(
-                CanvasOverlayMode.STAMP to "Stamp Box",
-                CanvasOverlayMode.TEXT_NOTE to "Text Overlay",
-                CanvasOverlayMode.HIGHLIGHT to "Highlight Strip",
-                CanvasOverlayMode.UNDERLINE to "Underline",
-                CanvasOverlayMode.STRIKETHROUGH to "Strikethrough",
-                CanvasOverlayMode.SQUIGGLY to "Squiggly Line",
-                CanvasOverlayMode.INK_PENCIL to "Freehand Pencil (Drag)",
-                CanvasOverlayMode.SHAPE_RECT to "Rectangle Shape",
-                CanvasOverlayMode.SHAPE_OVAL to "Oval Shape",
-                CanvasOverlayMode.SHAPE_ARROW to "Arrow Shape",
-                CanvasOverlayMode.SHAPE_CALLOUT to "Callout Box",
-                CanvasOverlayMode.STICKY_NOTE to "Sticky Note",
-                CanvasOverlayMode.REDACT_BOX to "True Redact Box"
-            ).forEach { (mode, label) ->
-                OutlinedButton(
-                    onClick = { state.overlayMode = if (state.overlayMode == mode) CanvasOverlayMode.NONE else mode },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(if (state.overlayMode == mode) "✓ Active: $label" else label)
+            val pendingCount = state.pendingTextEdits.size + state.pendingMarkups.size +
+                state.pendingInkStrokes.size + state.pendingShapes.size +
+                state.pendingStickyNotes.size + state.pendingAnnotations.size +
+                state.pendingRedactions.values.sumOf { it.size }
+            if (pendingCount > 0) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { state.undoLastPendingEdit() }, modifier = Modifier.weight(1f)) {
+                        Text("Undo (Ctrl+Z)", maxLines = 1)
+                    }
+                    OutlinedButton(onClick = { state.clearPendingEdits() }, modifier = Modifier.weight(1f)) {
+                        Text("Clear ($pendingCount)", maxLines = 1)
+                    }
                 }
             }
             HorizontalDivider()
@@ -913,11 +939,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                     Text(if (isSel) "✓ Place: ${sig.name}" else "Place: ${sig.name}")
                 }
             }
-            val pendingCount = state.pendingTextEdits.size + state.pendingMarkups.size +
-                state.pendingInkStrokes.size +
-                state.pendingShapes.size + state.pendingStickyNotes.size +
-                state.pendingAnnotations.size + state.pendingRedactions.values.sumOf { it.size }
-            Text("Pending overlays: $pendingCount", style = MaterialTheme.typography.labelMedium)
+            Text("Pending edits: $pendingCount", style = MaterialTheme.typography.labelMedium)
             Button(
                 onClick = {
                     val src = activeFile ?: return@Button
@@ -1128,13 +1150,11 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 .let { list -> if (sortByType) list.sortedBy { it.type } else list.sortedBy { it.pageIndex } }
 
             Text("Comments (${filtered.size} / ${state.activeComments.size}):", style = MaterialTheme.typography.labelMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                listOf("All", "Text", "Highlight").forEach { f ->
-                    OutlinedButton(onClick = { filterType = f }, modifier = Modifier.weight(1f)) {
-                        Text(if (filterType == f) "✓$f" else f)
-                    }
-                }
-            }
+            FluentSegmentedRow(
+                options = listOf("All" to "All", "Text" to "Text", "Highlight" to "Highlight"),
+                selected = filterType,
+                onSelect = { filterType = it }
+            )
             OutlinedButton(onClick = { sortByType = !sortByType }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (sortByType) "Sort: By Type" else "Sort: By Page")
             }
@@ -1174,15 +1194,11 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text("Page Orientation (Auto: Landscape for Excel/PPT/CSV)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                listOf(null to "Auto", false to "Portrait", true to "Landscape").forEach { (overrideVal, label) ->
-                    val selected = orientationOverride == overrideVal
-                    OutlinedButton(
-                        onClick = { orientationOverride = overrideVal },
-                        modifier = Modifier.weight(1f)
-                    ) { Text(if (selected) "✓ $label" else label) }
-                }
-            }
+            FluentSegmentedRow(
+                options = listOf(null to "Auto", false to "Portrait", true to "Landscape"),
+                selected = orientationOverride,
+                onSelect = { orientationOverride = it }
+            )
             drmWarning?.let { warn ->
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
@@ -1349,25 +1365,17 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
             var selectedTint by remember { mutableStateOf(PaperTint.WHITE) }
             var selectedSpacing by remember { mutableStateOf(PaperLineSpacingMm.COLLEGE) }
             Text("Paper Tint", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                listOf(PaperTint.WHITE to "White", PaperTint.CREAM to "Warm Cream").forEach { (tint, label) ->
-                    val active = selectedTint == tint
-                    OutlinedButton(
-                        onClick = { selectedTint = tint },
-                        modifier = Modifier.weight(1f)
-                    ) { Text(if (active) "✓ $label" else label) }
-                }
-            }
+            FluentSegmentedRow(
+                options = listOf(PaperTint.WHITE to "White", PaperTint.CREAM to "Warm Cream"),
+                selected = selectedTint,
+                onSelect = { selectedTint = it }
+            )
             Text("Line Spacing", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                PaperLineSpacingMm.entries.forEach { sp ->
-                    val active = selectedSpacing == sp
-                    OutlinedButton(
-                        onClick = { selectedSpacing = sp },
-                        modifier = Modifier.weight(1f)
-                    ) { Text(if (active) "✓ ${sp.label}" else sp.label) }
-                }
-            }
+            FluentSegmentedRow(
+                options = PaperLineSpacingMm.entries.map { it to it.label },
+                selected = selectedSpacing,
+                onSelect = { selectedSpacing = it }
+            )
             PaperTemplateType.entries.forEach { tmpl ->
                 OutlinedButton(
                     onClick = {
@@ -1406,31 +1414,22 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
             var targetFmt by remember { mutableStateOf("jpg") }
             var maxWidthPx by remember { mutableStateOf<Int?>(1920) }
             var jpgQuality by remember { mutableStateOf(0.85f) }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                listOf("png" to "PNG", "jpg" to "JPG", "webp" to "WEBP").forEach { (fmt, label) ->
-                    val active = targetFmt == fmt
-                    OutlinedButton(onClick = { targetFmt = fmt }, modifier = Modifier.weight(1f)) {
-                        Text(if (active) "✓ $label" else label)
-                    }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                listOf(null to "Orig", 1920 to "1920px", 1280 to "1280px").forEach { (w, label) ->
-                    val active = maxWidthPx == w
-                    OutlinedButton(onClick = { maxWidthPx = w }, modifier = Modifier.weight(1f)) {
-                        Text(if (active) "✓ $label" else label)
-                    }
-                }
-            }
+            FluentSegmentedRow(
+                options = listOf("png" to "PNG", "jpg" to "JPG"),
+                selected = targetFmt,
+                onSelect = { targetFmt = it }
+            )
+            FluentSegmentedRow(
+                options = listOf(null to "Original", 1920 to "1920px", 1280 to "1280px"),
+                selected = maxWidthPx,
+                onSelect = { maxWidthPx = it }
+            )
             if (targetFmt == "jpg") {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    listOf(0.90f to "90%", 0.75f to "75%", 0.60f to "60%").forEach { (q, label) ->
-                        val active = jpgQuality == q
-                        OutlinedButton(onClick = { jpgQuality = q }, modifier = Modifier.weight(1f)) {
-                            Text(if (active) "✓ $label" else label)
-                        }
-                    }
-                }
+                FluentSegmentedRow(
+                    options = listOf(0.90f to "90%", 0.75f to "75%", 0.60f to "60%"),
+                    selected = jpgQuality,
+                    onSelect = { jpgQuality = it }
+                )
             }
             OutlinedButton(
                 onClick = {
@@ -1578,27 +1577,21 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
             var vPhone by remember { mutableStateOf("") }
             var vEmail by remember { mutableStateOf("") }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                listOf("TEXT" to "Text/URL", "WIFI" to "Wi-Fi", "VCARD" to "vCard").forEach { (mode, label) ->
-                    val active = qrMode == mode
-                    OutlinedButton(onClick = { qrMode = mode }, modifier = Modifier.weight(1f)) {
-                        Text(if (active) "✓ $label" else label)
-                    }
-                }
-            }
+            FluentSegmentedRow(
+                options = listOf("TEXT" to "Text/URL", "WIFI" to "Wi-Fi", "VCARD" to "vCard"),
+                selected = qrMode,
+                onSelect = { qrMode = it }
+            )
 
             when (qrMode) {
                 "WIFI" -> {
                     OutlinedTextField(value = wifiSsid, onValueChange = { wifiSsid = it }, label = { Text("Network Name (SSID)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = wifiPass, onValueChange = { wifiPass = it }, label = { Text("Wi-Fi Password") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                        listOf("WPA", "WEP", "nopass").forEach { sec ->
-                            val active = wifiSec == sec
-                            OutlinedButton(onClick = { wifiSec = sec }, modifier = Modifier.weight(1f)) {
-                                Text(if (active) "✓ $sec" else sec)
-                            }
-                        }
-                    }
+                    FluentSegmentedRow(
+                        options = listOf("WPA" to "WPA", "WEP" to "WEP", "nopass" to "Open"),
+                        selected = wifiSec,
+                        onSelect = { wifiSec = it }
+                    )
                 }
                 "VCARD" -> {
                     OutlinedTextField(value = vName, onValueChange = { vName = it }, label = { Text("Full Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -1838,3 +1831,86 @@ internal fun buildVCardQrPayload(name: String, phone: String, email: String): St
         if (email.isNotBlank()) appendLine("EMAIL:$email")
         append("END:VCARD")
     }
+
+@Composable
+private fun Button(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit
+) {
+    androidx.compose.material3.Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 34.dp),
+        enabled = enabled,
+        shape = RoundedCornerShape(6.dp),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun OutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit
+) {
+    androidx.compose.material3.OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 34.dp),
+        enabled = enabled,
+        shape = RoundedCornerShape(6.dp),
+        border = BorderStroke(1.dp, LocalBorderColor.current),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun <T> FluentSegmentedRow(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit
+) {
+    val borderColor = LocalBorderColor.current
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(6.dp),
+        border = BorderStroke(1.dp, borderColor),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            options.forEach { (value, label) ->
+                val active = selected == value
+                Surface(
+                    color = if (active) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    shape = RoundedCornerShape(4.dp),
+                    border = if (active) BorderStroke(1.dp, borderColor) else null,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable { onSelect(value) }
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

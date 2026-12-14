@@ -452,7 +452,7 @@ class DesktopWorkspaceState(
     }
 
     fun exportDiagnosticsLog(outputFile: File) {
-        val version = System.getProperty("sumitpdf.version", "1.3.0")
+        val version = System.getProperty("sumitpdf.version", "1.3.1")
         val rt = Runtime.getRuntime()
         val usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)
         val maxMb = rt.maxMemory() / (1024 * 1024)

@@ -26,7 +26,7 @@ tasks.register("desktopTest") {
     dependsOn("test")
 }
 
-val rawAppVersion = providers.gradleProperty("appVersion").orElse("1.3.0").get()
+val rawAppVersion = providers.gradleProperty("appVersion").orElse("1.3.1").get()
 val resolvedAppVersion = rawAppVersion.split('.').let { parts ->
     val major = parts.getOrNull(0)?.toIntOrNull() ?: 1
     val minor = parts.getOrNull(1)?.toIntOrNull() ?: 0
