@@ -70,7 +70,7 @@ Choose the package that fits your workflow from the **[Latest GitHub Release](ht
 
 | Package | Best For | Direct Download |
 | :--- | :--- | :--- |
-| **Windows Installer (`.exe`) — Recommended** | Standard per-user or system-wide install with Start Menu shortcuts & `.pdf` file association | [Download `SumitPDF-Setup-1.3.2-x64.exe`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.3.2/SumitPDF-Setup-1.3.2-x64.exe) |
+| **Windows Installer (`.exe`) Recommended** | Standard per-user or system-wide install with Start Menu shortcuts & `.pdf` file association | [Download `SumitPDF-Setup-1.3.2-x64.exe`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.3.2/SumitPDF-Setup-1.3.2-x64.exe) |
 | **Enterprise MSI (`.msi`)** | IT deployment, Group Policy, and silent installs (`msiexec /i ... /qn`) | [Download `SumitPDF-1.3.2.msi`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.3.2/SumitPDF-1.3.2.msi) |
 | **Portable ZIP (`.zip`)** | USB drives or no-install use — keeps all settings & data inside `.\data\` | [Download `SumitPDF-Portable-1.3.2-x64.zip`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.3.2/SumitPDF-Portable-1.3.2-x64.zip) |
 | **Checksums** | Verify file integrity after downloading | [View `SHA256SUMS.txt`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.3.2/SHA256SUMS.txt) |
