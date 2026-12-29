@@ -9,12 +9,12 @@ object DesktopLegalContent {
     const val GITHUB_ISSUES_URL = "https://github.com/SUMESHNANDHA/SumitPDF-Windows/issues"
 
     val ABOUT_TEXT = """
-        $APP_NAME (v1.3.2)
+        $APP_NAME (v1.3.3)
         An offline-first PDF reader, page organizer, OCR converter, and signing utility for Windows. Zero ads, zero accounts, and zero cloud uploads.
 
         Maintained independently as an MIT open-source project. Core reading, page organization, OCR/conversion, compression, true redaction, and signing are deterministic and mature; Polygon/Cloud shapes, measurement, and Fillable Forms are marked (Beta).
 
-        Version: v1.3.2
+        Version: v1.3.3
         License: MIT Open Source License
         Developer: $DEVELOPER
         Support: $SUPPORT_EMAIL

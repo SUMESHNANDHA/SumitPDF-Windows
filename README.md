@@ -13,7 +13,7 @@
   </p>
 
   <p>
-    <a href="#download--install-v132"><strong>Download</strong></a> •
+    <a href="#download--install-v133"><strong>Download</strong></a> •
     <a href="#why-sumitpdf-and-why-not-existing-tools">Why SumitPDF</a> •
     <a href="#what-you-can-do">Features</a> •
     <a href="#keyboard-shortcuts">Shortcuts</a> •
@@ -64,16 +64,16 @@ There are already great open-source tools in this space—**PDFArranger** and **
 
 ---
 
-## Download & Install (`v1.3.2`)
+## Download & Install (`v1.3.3`)
 
 Choose the package that fits your workflow from the **[Latest GitHub Release](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/latest)**:
 
 | Package | Best For | Direct Download |
 | :--- | :--- | :--- |
-| **Windows Installer (`.exe`) Recommended** | Standard per-user or system-wide install with Start Menu shortcuts & `.pdf` file association | [Download `SumitPDF-Setup-1.3.2-x64.exe`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.3.2/SumitPDF-Setup-1.3.2-x64.exe) |
-| **Enterprise MSI (`.msi`)** | IT deployment, Group Policy, and silent installs (`msiexec /i ... /qn`) | [Download `SumitPDF-1.3.2.msi`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.3.2/SumitPDF-1.3.2.msi) |
-| **Portable ZIP (`.zip`)** | USB drives or no-install use — keeps all settings & data inside `.\data\` | [Download `SumitPDF-Portable-1.3.2-x64.zip`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.3.2/SumitPDF-Portable-1.3.2-x64.zip) |
-| **Checksums** | Verify file integrity after downloading | [View `SHA256SUMS.txt`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.3.2/SHA256SUMS.txt) |
+| **Windows Installer (`.exe`) Recommended** | Standard per-user or system-wide install with Start Menu shortcuts & `.pdf` file association | [Download `SumitPDF-Setup-1.3.3-x64.exe`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.3.3/SumitPDF-Setup-1.3.3-x64.exe) |
+| **Enterprise MSI (`.msi`)** | IT deployment, Group Policy, and silent installs (`msiexec /i ... /qn`) | [Download `SumitPDF-1.3.3.msi`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.3.3/SumitPDF-1.3.3.msi) |
+| **Portable ZIP (`.zip`)** | USB drives or no-install use — keeps all settings & data inside `.\data\` | [Download `SumitPDF-Portable-1.3.3-x64.zip`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.3.3/SumitPDF-Portable-1.3.3-x64.zip) |
+| **Checksums** | Verify file integrity after downloading | [View `SHA256SUMS.txt`](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/download/v1.3.3/SHA256SUMS.txt) |
 
 > **First-time install note:** Because SumitPDF is a newly released open-source app awaiting code-signing approval, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway** to install, or verify your download with `SHA256SUMS.txt`.
 
@@ -110,10 +110,10 @@ SumitPDF is built with **Kotlin Multiplatform** and **Compose Multiplatform Desk
 .\gradlew.bat :desktopApp:run
 
 # Build the self-contained Windows app image & .msi installer
-.\gradlew.bat :desktopApp:createDistributable :desktopApp:packageMsi "-PappVersion=1.3.2"
+.\gradlew.bat :desktopApp:createDistributable :desktopApp:packageMsi "-PappVersion=1.3.3"
 
-# Package the Inno Setup .exe installer (outputs dist\SumitPDF-Setup-1.3.2-x64.exe)
-iscc /DAppVersion=1.3.2 installer\setup.iss
+# Package the Inno Setup .exe installer (outputs dist\SumitPDF-Setup-1.3.3-x64.exe)
+iscc /DAppVersion=1.3.3 installer\setup.iss
 ```
 
 ---
