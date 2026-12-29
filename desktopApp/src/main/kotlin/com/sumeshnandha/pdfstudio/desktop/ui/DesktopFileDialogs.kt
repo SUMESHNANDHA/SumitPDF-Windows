@@ -34,6 +34,27 @@ object DesktopFileDialogs {
         }
     }
 
+    fun pickMultipleFiles(title: String, vararg extensions: String): List<File> {
+        if (!isDialogOpen.compareAndSet(false, true)) return emptyList()
+        return try {
+            val owner = activeFrame()
+            val dlg = FileDialog(owner, title, FileDialog.LOAD).apply {
+                isMultipleMode = true
+                if (extensions.isNotEmpty()) {
+                    val allowed = extensions.map { it.lowercase() }.toSet()
+                    file = extensions.joinToString(";") { "*.$it" }
+                    filenameFilter = FilenameFilter { _, name ->
+                        name.substringAfterLast('.', "").lowercase() in allowed
+                    }
+                }
+                isVisible = true
+            }
+            dlg.files?.filter { it.isFile }.orEmpty()
+        } finally {
+            isDialogOpen.set(false)
+        }
+    }
+
     fun saveFile(title: String, defaultName: String, extension: String = "pdf"): File? {
         if (!isDialogOpen.compareAndSet(false, true)) return null
         return try {

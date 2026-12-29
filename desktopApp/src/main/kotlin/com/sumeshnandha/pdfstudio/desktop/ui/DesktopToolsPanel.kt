@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -200,6 +201,7 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
         DesktopToolId.OFFICE_TO_PDF,
         DesktopToolId.CREATE_PDF,
         DesktopToolId.IMAGES_TO_PDF,
+        DesktopToolId.LOCK_UNLOCK,
         DesktopToolId.QR_STUDIO,
         DesktopToolId.BATCH_WIZARD
     )
@@ -232,14 +234,51 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
     when (tool) {
         DesktopToolId.MERGE -> {
             var queue by remember { mutableStateOf(listOfNotNull(activeFile)) }
-            Text("Queued PDFs (${queue.size}):", style = MaterialTheme.typography.labelMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Queued PDFs (${queue.size}):", style = MaterialTheme.typography.labelMedium)
+                if (queue.isNotEmpty()) {
+                    TextButton(onClick = { queue = emptyList() }) { Text("Clear") }
+                }
+            }
             queue.forEachIndexed { idx, f ->
-                Text("${idx + 1}. ${f.name}", style = MaterialTheme.typography.bodyMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "${idx + 1}. ${f.name}",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedButton(onClick = {
+                        if (idx > 0) {
+                            val m = queue.toMutableList()
+                            val tmp = m[idx]; m[idx] = m[idx - 1]; m[idx - 1] = tmp
+                            queue = m
+                        }
+                    }, enabled = idx > 0) { Text("↑") }
+                    OutlinedButton(onClick = {
+                        if (idx < queue.lastIndex) {
+                            val m = queue.toMutableList()
+                            val tmp = m[idx]; m[idx] = m[idx + 1]; m[idx + 1] = tmp
+                            queue = m
+                        }
+                    }, enabled = idx < queue.lastIndex) { Text("↓") }
+                    OutlinedButton(onClick = {
+                        queue = queue.filterIndexed { i, _ -> i != idx }
+                    }) { Text("×") }
+                }
             }
             OutlinedButton(onClick = {
-                pickFile("Add PDF to Merge", "pdf")?.let { queue = queue + it }
+                val picked = DesktopFileDialogs.pickMultipleFiles("Add PDFs to Merge", "pdf")
+                if (picked.isNotEmpty()) queue = queue + picked
             }, modifier = Modifier.fillMaxWidth()) {
-                Text("Add PDF...")
+                Text("Add PDFs...")
             }
             Button(
                 onClick = {
@@ -361,7 +400,14 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                             val tmp = m[listIdx]; m[listIdx] = m[listIdx - 1]; m[listIdx - 1] = tmp
                             state.organizerPages = m
                         }
-                    }) { Text("↑") }
+                    }, enabled = listIdx > 0) { Text("↑") }
+                    OutlinedButton(onClick = {
+                        if (listIdx < state.organizerPages.lastIndex) {
+                            val m = state.organizerPages.toMutableList()
+                            val tmp = m[listIdx]; m[listIdx] = m[listIdx + 1]; m[listIdx + 1] = tmp
+                            state.organizerPages = m
+                        }
+                    }, enabled = listIdx < state.organizerPages.lastIndex) { Text("↓") }
                     OutlinedButton(onClick = {
                         val m = state.organizerPages.toMutableList()
                         m[listIdx] = origIdx to ((rot + 90) % 360)
@@ -387,11 +433,9 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
             ) { Text("+ Insert Blank Page") }
             Button(
                 onClick = {
-                    activeFile?.let { src ->
-                        saveFile("Save Organized PDF", "${src.nameWithoutExtension}_organized.pdf")?.let { out ->
-                            state.runToolJob("Save Organized Pages", openOutputOnSuccess = out) {
-                                state.manipulator.organizePages(src, state.organizerPages, out).map { "Saved organized PDF -> ${out.name}" }
-                            }
+                    activeFile?.let {
+                        saveFile("Save Organized PDF", "${it.nameWithoutExtension}_organized.pdf")?.let { out ->
+                            state.applyOrganizedPagesAndSave(out)
                         }
                     }
                 },
@@ -1462,8 +1506,9 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
             var images by remember { mutableStateOf<List<File>>(emptyList()) }
             Text("Images selected: ${images.size}", style = MaterialTheme.typography.bodyMedium)
             OutlinedButton(onClick = {
-                pickFile("Add Image", "png", "jpg", "jpeg")?.let { images = images + it }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Add Image...") }
+                val picked = DesktopFileDialogs.pickMultipleFiles("Add Images", "png", "jpg", "jpeg")
+                if (picked.isNotEmpty()) images = images + picked
+            }, modifier = Modifier.fillMaxWidth()) { Text("Add Images...") }
             Button(
                 onClick = {
                     val out = saveFile("Save Images PDF", "photos.pdf") ?: return@Button

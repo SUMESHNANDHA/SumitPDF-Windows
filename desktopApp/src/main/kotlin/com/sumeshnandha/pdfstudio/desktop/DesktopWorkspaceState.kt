@@ -380,7 +380,7 @@ class DesktopWorkspaceState(
     fun updateSimpleMode(simple: Boolean) {
         isSimpleMode = simple
         persistSettings()
-        statusMessage = if (simple) "Simple Mode: showing essential tools" else "Advanced Mode: showing all 25+ tools"
+        statusMessage = if (simple) "Simple Mode: showing essential tools" else "Advanced Mode: showing all tools (including Beta)"
     }
 
     fun unlockWithWindowsHello() {
@@ -832,7 +832,7 @@ class DesktopWorkspaceState(
                 renderActivePages()
                 statusMessage = "Deleted page and saved ${doc.title}"
             }.onFailure { err ->
-                statusMessage = "Delete failed: ${err.message}"
+                statusMessage = "Delete failed: ${friendlyError(err, "Could not delete page.")}"
             }
         }
     }
@@ -845,7 +845,7 @@ class DesktopWorkspaceState(
                 lastOutputFile = targetFile
                 statusMessage = "Saved to ${targetFile.name}"
             }.onFailure { err ->
-                statusMessage = "Save failed: ${err.message}"
+                statusMessage = "Save failed: ${friendlyError(err, "Could not save a copy of this PDF.")}"
             }
         }
     }
@@ -855,7 +855,7 @@ class DesktopWorkspaceState(
         val session = sessions[doc.uriString] ?: return
         scope.launch {
             session.printDocument().onFailure { err ->
-                statusMessage = "Print failed: ${err.message}"
+                statusMessage = "Print failed: ${friendlyError(err, "Could not print this PDF.")}"
             }
         }
     }
@@ -1631,6 +1631,28 @@ class DesktopWorkspaceState(
         pendingStickyNotes = emptyList()
         pendingAnnotations = emptyList()
         pendingRedactions = emptyMap()
+    }
+
+    fun applyOrganizedPagesAndSave(outputFile: File) {
+        val doc = activeDoc ?: return
+        val src = File(doc.uriString)
+        val overwritingSelf = runCatching { outputFile.canonicalPath == src.canonicalPath }.getOrDefault(false)
+        val stagedTarget = if (overwritingSelf) {
+            File(outputFile.parentFile, "${outputFile.nameWithoutExtension}_tmp_org_${System.currentTimeMillis()}.pdf")
+        } else {
+            outputFile
+        }
+        runToolJob("Save Organized Pages", openOutputOnSuccess = outputFile) {
+            manipulator.organizePages(src, organizerPages, stagedTarget).getOrThrow()
+            if (overwritingSelf && stagedTarget.exists()) {
+                sessions.remove(doc.uriString)?.close()
+                pageBitmapCache.evictPrefix("${doc.uriString}#")
+                thumbnailCache.keys.filter { it.startsWith("${doc.uriString}#") }.forEach { thumbnailCache.remove(it) }
+                stagedTarget.copyTo(outputFile, overwrite = true)
+                stagedTarget.delete()
+            }
+            Result.success("Saved organized PDF -> ${outputFile.name}")
+        }
     }
 
     fun applyPendingOverlaysAndSave(outputFile: File) {

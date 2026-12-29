@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.sourceforge.tess4j.ITessAPI
 import net.sourceforge.tess4j.Tesseract
+import org.apache.pdfbox.io.MemoryUsageSetting
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage
 import org.apache.pdfbox.pdmodel.PDPageContentStream
@@ -37,9 +38,9 @@ class DesktopOcrEngine(
             }
 
             var processedPages = 0
-            PDDocument.load(sourceFile).use { src ->
+            PDDocument.load(sourceFile, MemoryUsageSetting.setupTempFileOnly()).use { src ->
                 val renderer = PDFRenderer(src)
-                PDDocument().use { dst ->
+                PDDocument(MemoryUsageSetting.setupTempFileOnly()).use { dst ->
                     val unicodeFont = loadSystemUnicodeFont(dst)
 
                     for (i in 0 until src.numberOfPages) {
@@ -81,6 +82,7 @@ class DesktopOcrEngine(
                                 cs.endText()
                             }
                         }
+                        rendered.flush()
                         processedPages++
                     }
                     dst.save(outputFile)
