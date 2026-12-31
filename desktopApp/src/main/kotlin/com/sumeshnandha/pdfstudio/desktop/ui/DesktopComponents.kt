@@ -336,8 +336,9 @@ fun TabStripBar(state: DesktopWorkspaceState) {
                             tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(14.dp)
                         )
+                        val hasUnsaved = tab.uriString == activeUri && state.hasPendingEdits()
                         Text(
-                            text = tab.title,
+                            text = if (hasUnsaved) "• ${tab.title}" else tab.title,
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

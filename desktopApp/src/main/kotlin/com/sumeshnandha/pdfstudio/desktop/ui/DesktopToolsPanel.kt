@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -519,6 +520,64 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Apply Warm Cream Background") }
+
+            HorizontalDivider()
+            SectionLabel("Multiple Pages per Sheet (N-up PDF)")
+            var nUpCols by remember { mutableStateOf(2) }
+            var nUpRows by remember { mutableStateOf(2) }
+            var nUpLandscape by remember { mutableStateOf(false) }
+            var nUpColsText by remember { mutableStateOf("2") }
+            var nUpRowsText by remember { mutableStateOf("2") }
+            FluentSegmentedRow(
+                options = listOf((2 to 1) to "2-up", (2 to 2) to "4-up", (3 to 2) to "6-up", (3 to 3) to "9-up"),
+                selected = nUpCols to nUpRows,
+                onSelect = { (c, r) ->
+                    nUpCols = c
+                    nUpRows = r
+                    nUpColsText = c.toString()
+                    nUpRowsText = r.toString()
+                    nUpLandscape = c > r
+                }
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = nUpColsText,
+                    onValueChange = { v ->
+                        nUpColsText = v.filter { it.isDigit() }.take(1)
+                        nUpColsText.toIntOrNull()?.let { nUpCols = it.coerceIn(1, 6) }
+                    },
+                    label = { Text("Cols") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = nUpRowsText,
+                    onValueChange = { v ->
+                        nUpRowsText = v.filter { it.isDigit() }.take(1)
+                        nUpRowsText.toIntOrNull()?.let { nUpRows = it.coerceIn(1, 6) }
+                    },
+                    label = { Text("Rows") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            FluentSegmentedRow(
+                options = listOf(false to "Portrait A4", true to "Landscape A4"),
+                selected = nUpLandscape,
+                onSelect = { nUpLandscape = it }
+            )
+            Button(
+                onClick = {
+                    val src = activeFile ?: return@Button
+                    val out = saveFile("Save N-up PDF", "${src.nameWithoutExtension}_${nUpCols * nUpRows}up.pdf") ?: return@Button
+                    state.runToolJob("Create ${nUpCols * nUpRows}-up PDF", openOutputOnSuccess = out) {
+                        state.highDemandEngine.createNUpPdf(src, out, nUpCols, nUpRows, landscape = nUpLandscape)
+                            .map { sheets -> "Created $sheets sheet(s) -> ${out.name}" }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Create ${nUpCols * nUpRows}-up PDF") }
         }
 
         DesktopToolId.WATERMARK_NUMBERS -> {
@@ -732,8 +791,9 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
         }
 
         DesktopToolId.LOCK_UNLOCK -> {
-            var unlockMode by remember { mutableStateOf(false) }
-            var pickedPdf by remember(activeFile) { mutableStateOf(activeFile) }
+            val preloaded = state.pendingUnlockTargetFile
+            var unlockMode by remember(preloaded) { mutableStateOf(preloaded != null) }
+            var pickedPdf by remember(activeFile, preloaded) { mutableStateOf(preloaded ?: activeFile) }
             var pwd by remember { mutableStateOf("") }
             var allowPrint by remember { mutableStateOf(true) }
             var allowCopy by remember { mutableStateOf(false) }
@@ -1024,6 +1084,18 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 }
             }
             Text("Pending edits: $pendingCount", style = MaterialTheme.typography.labelMedium)
+            if (state.pendingRedactions.values.any { it.isNotEmpty() }) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().clickable { state.redactStripMetadata = !state.redactStripMetadata }
+                ) {
+                    Checkbox(
+                        checked = state.redactStripMetadata,
+                        onCheckedChange = { state.redactStripMetadata = it }
+                    )
+                    Text("Strip document metadata on redact", style = MaterialTheme.typography.bodySmall)
+                }
+            }
             Button(
                 onClick = {
                     val src = activeFile ?: return@Button
@@ -1580,6 +1652,36 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = activeFile != null,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Export Pages as JPEG") }
+
+            HorizontalDivider()
+            SectionLabel("Stitch Pages into One Image")
+            var stitchCols by remember { mutableStateOf(1) }
+            var stitchFormat by remember { mutableStateOf("png") }
+            FluentSegmentedRow(
+                options = listOf(1 to "1 Col", 2 to "2 Col", 3 to "3 Col", 4 to "4 Col"),
+                selected = stitchCols,
+                onSelect = { stitchCols = it }
+            )
+            FluentSegmentedRow(
+                options = listOf("png" to "PNG", "jpg" to "JPG"),
+                selected = stitchFormat,
+                onSelect = { stitchFormat = it }
+            )
+            OutlinedButton(
+                onClick = {
+                    val src = activeFile ?: return@OutlinedButton
+                    val out = saveFile(
+                        "Save Stitched Image",
+                        "${src.nameWithoutExtension}_sheet.$stitchFormat"
+                    ) ?: return@OutlinedButton
+                    state.runToolJob("Stitch Pages to Image", outputTarget = out.parentFile) {
+                        state.exporter.exportPagesToSingleImage(src, out, cols = stitchCols, format = stitchFormat)
+                            .map { "Saved sheet -> ${it.name}" }
+                    }
+                },
+                enabled = activeFile != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Export All Pages as 1 Image") }
         }
 
         DesktopToolId.COMPARE_PDFS -> {
@@ -1843,6 +1945,19 @@ private fun ActiveToolBody(state: DesktopWorkspaceState, tool: DesktopToolId) {
                 enabled = inDir != null && outDir != null && batchPwd.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Password Protect Folder (256-bit)") }
+            OutlinedButton(
+                onClick = {
+                    val i = inDir
+                    val o = outDir
+                    if (i != null && o != null && batchPwd.isNotBlank()) {
+                        state.runToolJob("Batch Remove Password", outputTarget = o) {
+                            Result.success(state.batchRunner.runBatchUnlock(i, o, batchPwd).summary)
+                        }
+                    }
+                },
+                enabled = inDir != null && outDir != null && batchPwd.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Remove Passwords from Folder") }
         }
     }
 }

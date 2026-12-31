@@ -58,12 +58,12 @@ class PdfBoxDesktopSession(
                         "File not found: ${source.uriOrPath}"
                     }
 
-                    val (hash, cachedFile) = indexedCache.mirrorToIndexedCache(srcFile)
+                    val hash = indexedCache.computeSha256(srcFile)
                     val loadedDoc = try {
                         if (password != null) {
-                            PDDocument.load(cachedFile, password)
+                            PDDocument.load(srcFile, password)
                         } else {
-                            PDDocument.load(cachedFile)
+                            PDDocument.load(srcFile)
                         }
                     } catch (e: InvalidPasswordException) {
                         throw PasswordRequiredException("This PDF is password-protected.")

@@ -196,10 +196,30 @@ fun HomeToolsDashboard(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        "${doc.pageCount} pages",
+                                        if (doc.pageCount > 0) "${doc.pageCount} pages" else "Recent PDF",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            "Compress",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.clickable { state.openFileForTool(File(doc.uriString), DesktopToolId.COMPRESS) }
+                                        )
+                                        Text(
+                                            "Unlock",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.clickable { state.openFileForTool(File(doc.uriString), DesktopToolId.LOCK_UNLOCK) }
+                                        )
+                                        Text(
+                                            "OCR",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.clickable { state.refreshInstalledOcrPacks(); state.openFileForTool(File(doc.uriString), DesktopToolId.OCR_SEARCHABLE) }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -216,7 +236,7 @@ fun HomeToolsDashboard(
                 Triple("Split PDF", "Extract pages or split files", "split extract burst pages") to (Icons.AutoMirrored.Rounded.CallSplit to palette.combineArrange to { state.openToolInInspector(DesktopToolId.SPLIT_EXTRACT) }),
                 Triple("Compress PDF", "Reduce file size (KB / MB)", "compress shrink reduce size") to (Icons.Rounded.Compress to palette.shrinkProtect to { state.openToolInInspector(DesktopToolId.COMPRESS) }),
                 Triple("Make Scans Searchable", "Recognize text in scanned PDFs", "ocr tess4j scan searchable text") to (Icons.Rounded.DocumentScanner to palette.textViolet to { state.refreshInstalledOcrPacks(); state.openToolInInspector(DesktopToolId.OCR_SEARCHABLE) }),
-                Triple("Convert PDF", "Export to Word, Excel & Text", "export convert docx xlsx csv epub html xml") to (Icons.Rounded.TableChart to palette.textViolet to { state.openToolInInspector(DesktopToolId.EXTRACT_CONVERT) }),
+                Triple("Convert PDF", "Text-based Word, Excel & Text", "export convert docx xlsx csv epub html xml") to (Icons.Rounded.TableChart to palette.textViolet to { state.openToolInInspector(DesktopToolId.EXTRACT_CONVERT) }),
                 Triple("Files & Clipboard to PDF", "Convert documents or clipboard", "office docx xlsx pptx html clipboard") to (Icons.Rounded.ContentPaste to palette.scanCreate to { state.openToolInInspector(DesktopToolId.OFFICE_TO_PDF) }),
                 Triple("Annotate, Sign & Redact", "Add text, signatures & blackout", "annotate sign stamp markup highlight redact pencil") to (Icons.Rounded.Verified to palette.signCoral to { state.activeRibbonTab = RibbonTab.COMMENT_EDIT; state.openToolInInspector(DesktopToolId.SIGN_MARKUP_REDACT) }),
                 Triple("Fillable Forms (Beta)", "Fill out or create form fields", "acroform form checkbox dropdown xfdf beta") to (Icons.Rounded.DynamicForm to palette.signCoral to { state.inspectActiveForms(); state.openToolInInspector(DesktopToolId.FORMS_DESIGNER) }),

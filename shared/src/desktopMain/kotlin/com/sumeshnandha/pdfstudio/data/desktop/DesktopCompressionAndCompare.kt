@@ -7,6 +7,7 @@ import com.sumeshnandha.pdfstudio.domain.model.CompressionReport
 import com.sumeshnandha.pdfstudio.domain.model.PlatformBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.apache.pdfbox.io.MemoryUsageSetting
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage
 import org.apache.pdfbox.pdmodel.PDPageContentStream
@@ -76,7 +77,7 @@ class DesktopCompressionAndCompare {
     }
 
     private fun estimateStartingCandidateIndex(sourceFile: File, targetBytes: Long): Int {
-        PDDocument.load(sourceFile).use { doc ->
+        PDDocument.load(sourceFile, MemoryUsageSetting.setupTempFileOnly()).use { doc ->
             val totalPages = doc.numberOfPages
             if (totalPages <= 2) return 0
             val renderer = PDFRenderer(doc)
@@ -86,6 +87,7 @@ class DesktopCompressionAndCompare {
                 for (p in sampleIndices) {
                     val img = renderer.renderImageWithDPI(p, c.dpi, ImageType.RGB)
                     sampleBytes += encodeJpegBytes(img, c.jpegQuality).size
+                    img.flush()
                 }
                 val estimatedTotal = (sampleBytes / sampleIndices.size) * totalPages + 8192L
                 if (estimatedTotal <= targetBytes * 0.98) {
@@ -98,15 +100,22 @@ class DesktopCompressionAndCompare {
 
     private fun compressVectorSafe(sourceFile: File, outputFile: File, targetDpi: Float, jpegQuality: Float) {
         val scaleFactor = (targetDpi / 150f).coerceIn(0.3f, 1.0f)
-        PDDocument.load(sourceFile).use { doc ->
+        PDDocument.load(sourceFile, MemoryUsageSetting.setupTempFileOnly()).use { doc ->
             for (page in doc.pages) {
                 val resources = page.resources ?: continue
                 for (name in resources.xObjectNames) {
                     val xObj = runCatching { resources.getXObject(name) }.getOrNull()
                     if (xObj is PDImageXObject) {
+                        if (xObj.softMask != null) continue
                         val bi = runCatching { xObj.image }.getOrNull() ?: continue
+                        if (bi.width < 96 || bi.height < 96 || bi.colorModel.hasAlpha()) {
+                            bi.flush()
+                            continue
+                        }
                         val scaled = downscaleImage(bi, scaleFactor)
                         val reencoded = JPEGFactory.createFromImage(doc, scaled, jpegQuality)
+                        if (scaled !== bi) scaled.flush()
+                        bi.flush()
                         resources.put(name, reencoded)
                     }
                 }
@@ -116,15 +125,16 @@ class DesktopCompressionAndCompare {
     }
 
     private fun compressRaster(sourceFile: File, outputFile: File, dpi: Float, jpegQuality: Float) {
-        PDDocument.load(sourceFile).use { src ->
+        PDDocument.load(sourceFile, MemoryUsageSetting.setupTempFileOnly()).use { src ->
             val renderer = PDFRenderer(src)
-            PDDocument().use { dst ->
+            PDDocument(MemoryUsageSetting.setupTempFileOnly()).use { dst ->
                 for (i in 0 until src.numberOfPages) {
-                    val origBox = src.getPage(i).mediaBox
+                    val origBox = src.getPage(i).cropBox ?: src.getPage(i).mediaBox
                     val newPage = PDPage(origBox)
                     dst.addPage(newPage)
                     val rendered = renderer.renderImageWithDPI(i, dpi, ImageType.RGB)
                     val imgXObj = JPEGFactory.createFromImage(dst, rendered, jpegQuality)
+                    rendered.flush()
                     PDPageContentStream(dst, newPage).use { cs ->
                         cs.drawImage(imgXObj, origBox.lowerLeftX, origBox.lowerLeftY, origBox.width, origBox.height)
                     }
@@ -170,8 +180,8 @@ class DesktopCompressionAndCompare {
     suspend fun comparePdfs(originalFile: File, revisedFile: File): Result<CompareResult> =
         withContext(Dispatchers.IO) {
             runCatching {
-                PDDocument.load(originalFile).use { docA ->
-                    PDDocument.load(revisedFile).use { docB ->
+                PDDocument.load(originalFile, MemoryUsageSetting.setupTempFileOnly()).use { docA ->
+                    PDDocument.load(revisedFile, MemoryUsageSetting.setupTempFileOnly()).use { docB ->
                         val pages = minOf(docA.numberOfPages, docB.numberOfPages)
                         val rendererA = PDFRenderer(docA)
                         val rendererB = PDFRenderer(docB)
@@ -183,22 +193,32 @@ class DesktopCompressionAndCompare {
                             val imgA = rendererA.renderImageWithDPI(i, 96f, ImageType.RGB)
                             val imgB = rendererB.renderImageWithDPI(i, 96f, ImageType.RGB)
                             val (diffPct, diffImg) = buildVisualDiffBitmap(imgA, imgB)
+                            imgA.flush()
+                            imgB.flush()
                             totalDiffPct += diffPct
                             if (diffPct > 0.1f) {
                                 changedPages += i
                             }
                             if (i == 0 || (firstDiffBitmap == null && diffPct > 0.1f)) {
                                 firstDiffBitmap = PlatformBitmap(diffImg)
+                            } else {
+                                diffImg.flush()
                             }
                         }
 
                         val textA = PDFTextStripper().getText(docA).lines().map { it.trim() }.filter { it.isNotEmpty() }
                         val textB = PDFTextStripper().getText(docB).lines().map { it.trim() }.filter { it.isNotEmpty() }
-                        val setA = textA.toSet()
-                        val setB = textB.toSet()
                         val diffs = mutableListOf<String>()
-                        textA.filterNot { it in setB }.take(25).forEach { diffs += "- $it" }
-                        textB.filterNot { it in setA }.take(25).forEach { diffs += "+ $it" }
+                        val maxLines = maxOf(textA.size, textB.size)
+                        for (idx in 0 until maxLines) {
+                            val a = textA.getOrNull(idx)
+                            val b = textB.getOrNull(idx)
+                            if (a != b) {
+                                if (a != null) diffs += "- L${idx + 1}: $a"
+                                if (b != null) diffs += "+ L${idx + 1}: $b"
+                            }
+                            if (diffs.size >= 50) break
+                        }
 
                         CompareResult(
                             pagesCompared = pages,

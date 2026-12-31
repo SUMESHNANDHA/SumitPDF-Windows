@@ -60,13 +60,44 @@ import java.io.File
 
 fun main(args: Array<String>) = application {
     val workspaceState = remember { DesktopWorkspaceState() }
-    val windowState = rememberWindowState(size = DpSize(1360.dp, 860.dp))
+    val windowState = rememberWindowState(
+        size = DpSize(workspaceState.initialWindowWidthDp.dp, workspaceState.initialWindowHeightDp.dp)
+    )
 
     DisposableEffect(Unit) {
-        args.map { File(it) }
-            .filter { it.exists() && it.extension.equals("pdf", ignoreCase = true) }
-            .forEach { workspaceState.openFile(it) }
-        onDispose { workspaceState.disposeAll() }
+        var pendingTool: DesktopToolId? = null
+        val filesToOpen = mutableListOf<File>()
+        for (arg in args) {
+            if (arg.startsWith("--tool=", ignoreCase = true)) {
+                pendingTool = when (arg.substringAfter('=').lowercase()) {
+                    "compress" -> DesktopToolId.COMPRESS
+                    "unlock", "unprotect" -> DesktopToolId.LOCK_UNLOCK
+                    "ocr" -> DesktopToolId.OCR_SEARCHABLE
+                    "merge" -> DesktopToolId.MERGE
+                    else -> null
+                }
+            } else {
+                val f = File(arg)
+                if (f.exists() && f.extension.equals("pdf", ignoreCase = true)) {
+                    filesToOpen += f
+                }
+            }
+        }
+        val tool = pendingTool
+        if (tool != null && filesToOpen.isNotEmpty()) {
+            workspaceState.openFileForTool(filesToOpen.first(), tool)
+            filesToOpen.drop(1).forEach { workspaceState.openFile(it) }
+        } else {
+            filesToOpen.forEach { workspaceState.openFile(it) }
+            if (tool != null) workspaceState.openToolInInspector(tool)
+        }
+        onDispose {
+            workspaceState.persistWindowSize(
+                windowState.size.width.value.toInt(),
+                windowState.size.height.value.toInt()
+            )
+            workspaceState.disposeAll()
+        }
     }
 
     val windowIcon = remember {
@@ -100,7 +131,14 @@ fun main(args: Array<String>) = application {
                     true
                 }
                 event.isCtrlPressed && event.key == Key.S -> {
-                    workspaceState.activeDoc?.let { workspaceState.saveActiveCopy(File(it.uriString)) }
+                    workspaceState.activeDoc?.let { doc ->
+                        val target = File(doc.uriString)
+                        if (workspaceState.hasPendingEdits()) {
+                            workspaceState.applyPendingOverlaysAndSave(target)
+                        } else {
+                            workspaceState.saveActiveCopy(target)
+                        }
+                    }
                     true
                 }
                 event.isCtrlPressed && event.key == Key.F -> {
@@ -116,10 +154,6 @@ fun main(args: Array<String>) = application {
                     workspaceState.activeTabUri?.let { workspaceState.closeTab(it) }
                     true
                 }
-                event.isCtrlPressed && event.key == Key.Z -> {
-                    workspaceState.undoLastPendingEdit()
-                    true
-                }
                 event.isCtrlPressed && event.key == Key.Tab -> {
                     workspaceState.switchToNextTab(reverse = event.isShiftPressed)
                     true
@@ -132,9 +166,19 @@ fun main(args: Array<String>) = application {
                     workspaceState.isPresentationMode = false
                     true
                 }
+                else -> false
+            }
+        },
+        onKeyEvent = { event ->
+            if (event.type != KeyEventType.KeyDown) return@Window false
+            when {
+                event.isCtrlPressed && event.key == Key.Z -> {
+                    workspaceState.undoLastPendingEdit()
+                    true
+                }
                 event.key == Key.Delete -> {
-                    if (!workspaceState.deleteSelectedOverlay()) {
-                        workspaceState.deleteCurrentPage()
+                    if (!workspaceState.deleteSelectedOverlay() && workspaceState.activeDoc != null && !workspaceState.isHomeTabActive) {
+                        workspaceState.pendingDeletePageConfirm = true
                     }
                     true
                 }
@@ -167,6 +211,29 @@ fun main(args: Array<String>) = application {
             }
 
             Crossfade(targetState = showSplash) { splashing ->
+                if (workspaceState.pendingDeletePageConfirm && workspaceState.activeDoc != null) {
+                    val pageNum = (workspaceState.activeDoc?.currentPage ?: 0) + 1
+                    AlertDialog(
+                        onDismissRequest = { workspaceState.pendingDeletePageConfirm = false },
+                        shape = RoundedCornerShape(12.dp),
+                        title = { Text("Delete Page $pageNum?") },
+                        text = { Text("This removes page $pageNum from the active PDF copy. You can cancel to keep it.") },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    workspaceState.pendingDeletePageConfirm = false
+                                    workspaceState.deleteCurrentPage()
+                                },
+                                shape = RoundedCornerShape(6.dp)
+                            ) { Text("Delete Page") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { workspaceState.pendingDeletePageConfirm = false }) {
+                                Text("Cancel")
+                            }
+                        }
+                    )
+                }
                 if (splashing) {
                     SumitPdfSplashScreen()
                 } else if (workspaceState.isLockedByHello) {

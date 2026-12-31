@@ -60,9 +60,19 @@ Root: HKA; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: none; Val
 Root: HKA; Subkey: "Software\Classes\SumitPDF.Document"; ValueType: string; ValueName: ""; ValueData: "SumitPDF Document"; Flags: uninsdeletekey; Tasks: associatepdf
 Root: HKA; Subkey: "Software\Classes\SumitPDF.Document\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppExeName},0"; Tasks: associatepdf
 Root: HKA; Subkey: "Software\Classes\SumitPDF.Document\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""; Tasks: associatepdf
-Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\SumitPDF"; ValueType: string; ValueName: ""; ValueData: "Open with SumitPDF"; Flags: uninsdeletekey; Tasks: associatepdf
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\SumitPDF"; ValueType: string; ValueName: "MUIVerb"; ValueData: "SumitPDF"; Flags: uninsdeletekey; Tasks: associatepdf
 Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\SumitPDF"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExeName}"",0"; Tasks: associatepdf
-Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\SumitPDF\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""; Tasks: associatepdf
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\SumitPDF"; ValueType: string; ValueName: "SubCommands"; ValueData: ""; Tasks: associatepdf
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\SumitPDF\shell\01_open"; ValueType: string; ValueName: ""; ValueData: "Open with SumitPDF"; Tasks: associatepdf
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\SumitPDF\shell\01_open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""; Tasks: associatepdf
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\SumitPDF\shell\02_compress"; ValueType: string; ValueName: ""; ValueData: "Compress PDF"; Tasks: associatepdf
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\SumitPDF\shell\02_compress\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --tool=compress ""%1"""; Tasks: associatepdf
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\SumitPDF\shell\03_unlock"; ValueType: string; ValueName: ""; ValueData: "Remove Password / Unlock"; Tasks: associatepdf
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\SumitPDF\shell\03_unlock\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --tool=unlock ""%1"""; Tasks: associatepdf
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\SumitPDF\shell\04_ocr"; ValueType: string; ValueName: ""; ValueData: "Make Searchable (OCR)"; Tasks: associatepdf
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\SumitPDF\shell\04_ocr\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --tool=ocr ""%1"""; Tasks: associatepdf
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\SumitPDF\shell\05_merge"; ValueType: string; ValueName: ""; ValueData: "Merge PDFs"; Tasks: associatepdf
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\SumitPDF\shell\05_merge\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --tool=merge ""%1"""; Tasks: associatepdf
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(AppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent

@@ -7,14 +7,20 @@ import com.sumeshnandha.pdfstudio.domain.model.PdfPermissionOptions
 import com.sumeshnandha.pdfstudio.domain.model.WatermarkOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.apache.pdfbox.io.MemoryUsageSetting
 import org.apache.pdfbox.pdmodel.PDDocument
+import org.apache.pdfbox.rendering.ImageType
+import org.apache.pdfbox.rendering.PDFRenderer
 import org.apache.pdfbox.text.PDFTextStripper
 import org.apache.pdfbox.text.TextPosition
+import java.awt.Color
+import java.awt.image.BufferedImage
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import javax.imageio.ImageIO
 import kotlin.math.abs
 
 class TableClusteringStripper : PDFTextStripper() {
@@ -402,6 +408,81 @@ class DesktopPdfExporter {
         zos.write(content.toByteArray(StandardCharsets.UTF_8))
         zos.closeEntry()
     }
+
+    suspend fun exportPagesToSingleImage(
+        sourceFile: File,
+        outputFile: File,
+        cols: Int = 1,
+        format: String = "png",
+        dpi: Float = 120f,
+        gapPx: Int = 16
+    ): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val safeCols = cols.coerceIn(1, 8)
+            val ext = if (format.equals("jpg", ignoreCase = true) || format.equals("jpeg", ignoreCase = true)) "jpg" else "png"
+            outputFile.parentFile?.mkdirs()
+            PDDocument.load(sourceFile, MemoryUsageSetting.setupTempFileOnly()).use { doc ->
+                val count = doc.numberOfPages
+                require(count > 0) { "PDF has no pages." }
+                val renderer = PDFRenderer(doc)
+                val rows = (count + safeCols - 1) / safeCols
+                val renderedSizes = Array(count) { i ->
+                    val box = doc.getPage(i).cropBox ?: doc.getPage(i).mediaBox
+                    val scale = dpi.coerceIn(60f, 200f) / 72f
+                    val rot = ((doc.getPage(i).rotation % 360) + 360) % 360
+                    val w = if (rot == 90 || rot == 270) box.height else box.width
+                    val h = if (rot == 90 || rot == 270) box.width else box.height
+                    (w * scale).toInt().coerceAtLeast(1) to (h * scale).toInt().coerceAtLeast(1)
+                }
+                val colWidths = IntArray(safeCols)
+                val rowHeights = IntArray(rows)
+                for (i in 0 until count) {
+                    val c = i % safeCols
+                    val r = i / safeCols
+                    colWidths[c] = maxOf(colWidths[c], renderedSizes[i].first)
+                    rowHeights[r] = maxOf(rowHeights[r], renderedSizes[i].second)
+                }
+                val totalW = colWidths.sum() + gapPx * (safeCols + 1)
+                val totalH = rowHeights.sum() + gapPx * (rows + 1)
+                val maxDim = 16_000
+                val shrink = if (totalW > maxDim || totalH > maxDim) {
+                    minOf(maxDim.toFloat() / totalW, maxDim.toFloat() / totalH)
+                } else {
+                    1f
+                }
+                val canvasW = (totalW * shrink).toInt().coerceAtLeast(1)
+                val canvasH = (totalH * shrink).toInt().coerceAtLeast(1)
+                val canvas = BufferedImage(canvasW, canvasH, BufferedImage.TYPE_INT_RGB)
+                val g = canvas.createGraphics()
+                try {
+                    g.color = Color.WHITE
+                    g.fillRect(0, 0, canvasW, canvasH)
+                    var yAcc = gapPx
+                    for (r in 0 until rows) {
+                        var xAcc = gapPx
+                        for (c in 0 until safeCols) {
+                            val idx = r * safeCols + c
+                            if (idx >= count) break
+                            val pageImg = renderer.renderImageWithDPI(idx, dpi.coerceIn(60f, 200f), ImageType.RGB)
+                            val dx = (xAcc * shrink).toInt()
+                            val dy = (yAcc * shrink).toInt()
+                            val dw = (pageImg.width * shrink).toInt().coerceAtLeast(1)
+                            val dh = (pageImg.height * shrink).toInt().coerceAtLeast(1)
+                            g.drawImage(pageImg, dx, dy, dw, dh, null)
+                            pageImg.flush()
+                            xAcc += colWidths[c] + gapPx
+                        }
+                        yAcc += rowHeights[r] + gapPx
+                    }
+                } finally {
+                    g.dispose()
+                }
+                ImageIO.write(canvas, ext, outputFile)
+                canvas.flush()
+                outputFile
+            }
+        }
+    }
 }
 
 class DesktopBatchRunner(
@@ -494,6 +575,20 @@ class DesktopBatchRunner(
                 .onFailure { fail++ }
         }
         return BatchJobResult(pdfs.size, ok, fail, "Encrypted $ok/${pdfs.size} PDFs (AES-256)")
+    }
+
+    suspend fun runBatchUnlock(inputDir: File, outputDir: File, password: String): BatchJobResult {
+        val pdfs = listPdfs(inputDir)
+        outputDir.mkdirs()
+        var ok = 0
+        var fail = 0
+        pdfs.forEach { file ->
+            val out = File(outputDir, "${file.nameWithoutExtension}_unlocked.pdf")
+            manipulator.unlockPdf(file, out, password)
+                .onSuccess { ok++ }
+                .onFailure { fail++ }
+        }
+        return BatchJobResult(pdfs.size, ok, fail, "Unlocked $ok/${pdfs.size} PDFs (Skipped $fail)")
     }
 
     suspend fun runBatchOcr(

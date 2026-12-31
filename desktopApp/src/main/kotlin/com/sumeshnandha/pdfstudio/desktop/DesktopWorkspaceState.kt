@@ -342,7 +342,26 @@ class DesktopWorkspaceState(
     var secondaryPageBitmap by mutableStateOf<ImageBitmap?>(null)
     val thumbnailCache = mutableStateMapOf<String, ImageBitmap>()
     val bookmarksByUri = mutableStateMapOf<String, List<BookmarkItem>>()
-    var recentFiles by mutableStateOf<List<PdfDocumentItem>>(emptyList())
+    var recentFiles by mutableStateOf<List<PdfDocumentItem>>(
+        savedSettings.recentFilePaths.mapNotNull { path ->
+            val f = File(path)
+            if (f.exists() && f.isFile) {
+                PdfDocumentItem(
+                    uriString = f.absolutePath,
+                    name = f.name,
+                    sizeBytes = f.length(),
+                    pageCount = 0,
+                    lastOpenedEpochMs = f.lastModified()
+                )
+            } else {
+                null
+            }
+        }
+    )
+    var pendingDeletePageConfirm by mutableStateOf(false)
+    var redactStripMetadata by mutableStateOf(false)
+    val initialWindowWidthDp: Int get() = savedSettings.windowWidthDp
+    val initialWindowHeightDp: Int get() = savedSettings.windowHeightDp
 
     var searchQuery by mutableStateOf("")
     var searchMatches by mutableStateOf<List<PdfSearchMatch>>(emptyList())
@@ -407,10 +426,40 @@ class DesktopWorkspaceState(
     }
 
     fun clearTemporaryCache() {
-        val deleted = indexedCache.thumbnailsDir.listFiles()?.count { it.delete() } ?: 0
+        val deleted = indexedCache.indexedDocsDir.listFiles()?.count { it.delete() } ?: 0
         thumbnailCache.clear()
-        statusMessage = "Cleared $deleted temporary thumbnail files."
+        pageBitmapCache.evictPrefix("")
+        statusMessage = if (deleted > 0) "Cleared memory cache and $deleted legacy cached PDF(s)." else "Cleared memory and thumbnail cache."
     }
+
+    fun persistWindowSize(widthDp: Int, heightDp: Int) {
+        val w = widthDp.coerceIn(800, 3840)
+        val h = heightDp.coerceIn(560, 2160)
+        if (savedSettings.windowWidthDp == w && savedSettings.windowHeightDp == h) return
+        savedSettings = savedSettings.copy(windowWidthDp = w, windowHeightDp = h)
+        preferences.save(savedSettings)
+    }
+
+    fun openFileForTool(file: File, tool: DesktopToolId) {
+        openToolInInspector(tool)
+        if (tool == DesktopToolId.LOCK_UNLOCK) {
+            statusMessage = "Loaded ${file.name} in Lock / Unlock PDF."
+            pendingUnlockTargetFile = file
+            activeTool = DesktopToolId.LOCK_UNLOCK
+            isHomeTabActive = false
+            return
+        }
+        openFile(file)
+    }
+
+    var pendingUnlockTargetFile by mutableStateOf<File?>(null)
+
+    fun pendingEditCount(): Int =
+        pendingTextEdits.size + pendingMarkups.size + pendingInkStrokes.size +
+            pendingShapes.size + pendingStickyNotes.size + pendingAnnotations.size +
+            pendingRedactions.values.sumOf { it.size }
+
+    fun hasPendingEdits(): Boolean = pendingEditCount() > 0
 
     fun refreshInstalledOcrPacks() {
         installedOcrPacks = ocrLanguageManager.installedPackCodes()
@@ -840,11 +889,25 @@ class DesktopWorkspaceState(
     fun saveActiveCopy(targetFile: File) {
         val doc = activeDoc ?: return
         val session = sessions[doc.uriString] ?: return
+        val overwritingSelf = runCatching { targetFile.canonicalPath == File(doc.uriString).canonicalPath }.getOrDefault(false)
         scope.launch {
-            session.saveCopy(targetFile.absolutePath).onSuccess {
+            val staged = if (overwritingSelf) {
+                File(targetFile.parentFile, "${targetFile.nameWithoutExtension}_tmp_copy_${System.currentTimeMillis()}.pdf")
+            } else {
+                targetFile
+            }
+            session.saveCopy(staged.absolutePath).onSuccess {
+                if (overwritingSelf && staged.exists()) {
+                    sessions.remove(doc.uriString)?.close()
+                    pageBitmapCache.evictPrefix("${doc.uriString}#")
+                    staged.copyTo(targetFile, overwrite = true)
+                    staged.delete()
+                    openFile(targetFile)
+                }
                 lastOutputFile = targetFile
                 statusMessage = "Saved to ${targetFile.name}"
             }.onFailure { err ->
+                if (overwritingSelf) staged.delete()
                 statusMessage = "Save failed: ${friendlyError(err, "Could not save a copy of this PDF.")}"
             }
         }
@@ -1047,6 +1110,8 @@ class DesktopWorkspaceState(
             documentHash = state.documentHash
         )
         recentFiles = listOf(item) + recentFiles.filterNot { it.uriString == state.uriString }.take(14)
+        savedSettings = savedSettings.copy(recentFilePaths = recentFiles.map { it.uriString })
+        preferences.save(savedSettings)
     }
 
     fun runToolJob(
@@ -1690,11 +1755,11 @@ class DesktopWorkspaceState(
                 ).getOrThrow()
 
                 if (pendingRedactions.isNotEmpty()) {
-                    manipulator.trueRedact(tempOut, stagedTarget, pendingRedactions).getOrThrow()
+                    manipulator.trueRedact(tempOut, stagedTarget, pendingRedactions, stripMetadata = redactStripMetadata).getOrThrow()
                     tempOut.delete()
                 }
             } else if (pendingRedactions.isNotEmpty()) {
-                manipulator.trueRedact(src, stagedTarget, pendingRedactions).getOrThrow()
+                manipulator.trueRedact(src, stagedTarget, pendingRedactions, stripMetadata = redactStripMetadata).getOrThrow()
             }
             if (overwritingSelf && stagedTarget.exists()) {
                 sessions.remove(doc.uriString)?.close()

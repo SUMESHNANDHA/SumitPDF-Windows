@@ -58,7 +58,7 @@ There are already great open-source tools in this space—**PDFArranger** and **
 - **Read & View Comfortably:** Open multiple PDFs in browser-style tabs, compare two files side-by-side (**Split View**), switch to **Two-Page View**, **Dark Page**, **Easy Read**, or **Full Screen (`F11`)**, and have documents **Read Aloud**.
 - **Annotate & Sign:** Use mature additive markup tools (**Add Text**, **Highlight**, **Pencil** ink, **Sticky Notes**, dated/status **Stamps**, handwritten/image **Signatures**, and **True Redact** to permanently strip sensitive content). Specialized **Polygon/Cloud** shapes, **Measure Distance/Area**, and **Fillable Forms** are available under **More (Beta)**.
 - **Organize Pages:** Reorder pages by dragging thumbnails, rotate, crop margins, make mixed pages uniform A4 size, merge multiple PDFs/images, or split a PDF into separate files.
-- **Recognize Text (OCR) & Convert:** Turn scanned documents into searchable PDFs offline, export PDFs to **Word (`.docx`)**, **Excel (`.xlsx`)**, images, plain text, HTML, and **Long-Term Archive (PDF/A)**, or convert photos and Office files into PDFs.
+- **Recognize Text (OCR) & Convert:** Turn scanned documents into searchable PDFs offline, export extracted text to **Word (`.docx`)**, **Excel (`.xlsx`)**, images, plain text, HTML, and **PDF/A-1b tagged** output, or convert photos and text-based Office files into PDFs.
 - **Protect & Sign Cryptographically:** Sign PDFs with a `.pfx`/`.p12` digital certificate, **Password Protect** files with 256-bit encryption, and **Clean & Archive** (**Remove All Hidden Data**).
 - **Compress & Batch Process:** Use **Compress PDF** to shrink large files to email-friendly targets (`< 1 MB`, `< 2 MB`, or custom `MB`/`KB`), apply **Legal Numbering (Bates)**, and run **Automated Workflows** across entire folders of PDFs.
 
@@ -66,7 +66,13 @@ There are already great open-source tools in this space—**PDFArranger** and **
 
 ## Download & Install (`v1.3.3`)
 
-Choose the package that fits your workflow from the **[Latest GitHub Release](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/latest)**:
+Install via **winget** (Windows Package Manager):
+
+```powershell
+winget install SumeshNandha.SumitPDF
+```
+
+Or choose a direct download from the **[Latest GitHub Release](https://github.com/SUMESHNANDHA/SumitPDF-Windows/releases/latest)**:
 
 | Package | Best For | Direct Download |
 | :--- | :--- | :--- |
@@ -77,7 +83,7 @@ Choose the package that fits your workflow from the **[Latest GitHub Release](ht
 
 > **First-time install note:** Because SumitPDF is a newly released open-source app awaiting code-signing approval, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway** to install, or verify your download with `SHA256SUMS.txt`.
 
-> **System Requirements:** Windows 10 or Windows 11 (`x64`). Java and Tesseract OCR are bundled—no extra runtime downloads required.
+> **System Requirements:** Windows 10 or Windows 11 (`x64`). Java and native Tesseract libraries are bundled. OCR language packs (`.traineddata`, including English) download once on demand on first OCR use, or can be imported offline.
 
 ---
 

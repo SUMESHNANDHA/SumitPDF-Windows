@@ -4,8 +4,13 @@ import com.sumeshnandha.pdfstudio.domain.model.PdfAValidationReport
 import com.sumeshnandha.pdfstudio.domain.model.PlatformRect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.apache.pdfbox.io.MemoryUsageSetting
+import org.apache.pdfbox.multipdf.LayerUtility
 import org.apache.pdfbox.pdmodel.PDDocument
+import org.apache.pdfbox.pdmodel.PDPage
+import org.apache.pdfbox.pdmodel.PDPageContentStream
 import org.apache.pdfbox.pdmodel.common.PDRectangle
+import org.apache.pdfbox.util.Matrix
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm
 import org.apache.pdfbox.pdmodel.interactive.form.PDListBox
@@ -229,6 +234,65 @@ class DesktopHighDemandEngine(
                         dst.save(outputFile)
                         dst.numberOfPages
                     }
+                }
+            }
+        }
+    }
+
+    suspend fun createNUpPdf(
+        sourceFile: File,
+        outputFile: File,
+        cols: Int,
+        rows: Int,
+        landscape: Boolean = cols > rows,
+        marginPt: Float = 16f
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val safeCols = cols.coerceIn(1, 6)
+            val safeRows = rows.coerceIn(1, 6)
+            val perSheet = safeCols * safeRows
+            outputFile.parentFile?.mkdirs()
+            val sheetRect = if (landscape) {
+                PDRectangle(PDRectangle.A4.height, PDRectangle.A4.width)
+            } else {
+                PDRectangle.A4
+            }
+            PDDocument.load(sourceFile, MemoryUsageSetting.setupTempFileOnly()).use { src ->
+                PDDocument(MemoryUsageSetting.setupTempFileOnly()).use { dst ->
+                    val layerUtil = LayerUtility(dst)
+                    val gap = 8f
+                    val cellW = (sheetRect.width - marginPt * 2f - gap * (safeCols - 1)) / safeCols
+                    val cellH = (sheetRect.height - marginPt * 2f - gap * (safeRows - 1)) / safeRows
+                    val total = src.numberOfPages
+                    var sheetIdx = 0
+                    while (sheetIdx < total) {
+                        val outPage = PDPage(sheetRect)
+                        dst.addPage(outPage)
+                        PDPageContentStream(dst, outPage).use { cs ->
+                            for (slot in 0 until perSheet) {
+                                val pageIdx = sheetIdx + slot
+                                if (pageIdx >= total) break
+                                val form = layerUtil.importPageAsForm(src, pageIdx)
+                                val srcBox = form.bBox
+                                val scale = minOf(
+                                    cellW / srcBox.width.coerceAtLeast(1f),
+                                    cellH / srcBox.height.coerceAtLeast(1f)
+                                )
+                                val col = slot % safeCols
+                                val row = slot / safeCols
+                                val x = marginPt + col * (cellW + gap) + (cellW - srcBox.width * scale) / 2f
+                                val y = sheetRect.height - marginPt - (row + 1) * cellH - row * gap + (cellH - srcBox.height * scale) / 2f
+                                cs.saveGraphicsState()
+                                cs.transform(Matrix.getTranslateInstance(x - srcBox.lowerLeftX * scale, y - srcBox.lowerLeftY * scale))
+                                cs.transform(Matrix.getScaleInstance(scale, scale))
+                                cs.drawForm(form)
+                                cs.restoreGraphicsState()
+                            }
+                        }
+                        sheetIdx += perSheet
+                    }
+                    dst.save(outputFile)
+                    dst.numberOfPages
                 }
             }
         }

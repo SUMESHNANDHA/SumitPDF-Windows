@@ -30,9 +30,12 @@ import org.apache.pdfbox.multipdf.PDFMergerUtility
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage
 import org.apache.pdfbox.pdmodel.PDPageContentStream
+import org.apache.pdfbox.pdmodel.common.PDMetadata
 import org.apache.pdfbox.pdmodel.common.PDRectangle
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy
+import org.apache.pdfbox.pdmodel.font.PDFont
+import org.apache.pdfbox.pdmodel.font.PDType0Font
 import org.apache.pdfbox.pdmodel.font.PDType1Font
 import org.apache.pdfbox.pdmodel.graphics.color.PDOutputIntent
 import org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory
@@ -530,19 +533,21 @@ class DesktopPdfManipulator {
     suspend fun trueRedact(
         sourceFile: File,
         outputFile: File,
-        redactionsByPage: Map<Int, List<PlatformRect>>
+        redactionsByPage: Map<Int, List<PlatformRect>>,
+        stripMetadata: Boolean = false
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             outputFile.parentFile?.mkdirs()
-            PDDocument.load(sourceFile).use { src ->
+            PDDocument.load(sourceFile, MemoryUsageSetting.setupTempFileOnly()).use { src ->
                 val renderer = PDFRenderer(src)
-                PDDocument().use { dst ->
+                PDDocument(MemoryUsageSetting.setupTempFileOnly()).use { dst ->
                     for (i in 0 until src.numberOfPages) {
+                        val origPage = src.getPage(i)
                         val boxes = redactionsByPage[i].orEmpty()
                         if (boxes.isEmpty()) {
-                            dst.importPage(src.getPage(i))
+                            dst.importPage(origPage)
                         } else {
-                            val rendered = renderer.renderImageWithDPI(i, 150f, ImageType.RGB)
+                            val rendered = renderer.renderImageWithDPI(i, 200f, ImageType.RGB)
                             val g = rendered.createGraphics()
                             try {
                                 g.color = Color.BLACK
@@ -556,14 +561,26 @@ class DesktopPdfManipulator {
                             } finally {
                                 g.dispose()
                             }
-                            val origBox = src.getPage(i).mediaBox
-                            val newPage = PDPage(origBox)
+                            val crop = origPage.cropBox ?: origPage.mediaBox
+                            val normRot = ((origPage.rotation % 360) + 360) % 360
+                            val targetBox = if (normRot == 90 || normRot == 270) {
+                                PDRectangle(crop.height, crop.width)
+                            } else {
+                                PDRectangle(crop.width, crop.height)
+                            }
+                            val newPage = PDPage(targetBox)
                             dst.addPage(newPage)
-                            val imgXObj = JPEGFactory.createFromImage(dst, rendered, 0.90f)
+                            val imgXObj = JPEGFactory.createFromImage(dst, rendered, 0.92f)
+                            rendered.flush()
                             PDPageContentStream(dst, newPage).use { cs ->
-                                cs.drawImage(imgXObj, origBox.lowerLeftX, origBox.lowerLeftY, origBox.width, origBox.height)
+                                cs.drawImage(imgXObj, 0f, 0f, targetBox.width, targetBox.height)
                             }
                         }
+                    }
+                    if (stripMetadata) {
+                        dst.documentInformation = org.apache.pdfbox.pdmodel.PDDocumentInformation()
+                        dst.documentCatalog.metadata = null
+                        dst.documentCatalog.names?.embeddedFiles = null
                     }
                     dst.save(outputFile)
                 }
@@ -576,7 +593,7 @@ class DesktopPdfManipulator {
             runCatching {
                 outputFile.parentFile?.mkdirs()
                 val iccBytes = ICC_Profile.getInstance(ColorSpace.CS_sRGB).data
-                PDDocument.load(sourceFile).use { doc ->
+                PDDocument.load(sourceFile, MemoryUsageSetting.setupTempFileOnly()).use { doc ->
                     val intent = PDOutputIntent(doc, ByteArrayInputStream(iccBytes)).apply {
                         info = "sRGB IEC61966-2.1"
                         outputCondition = "sRGB IEC61966-2.1"
@@ -584,6 +601,19 @@ class DesktopPdfManipulator {
                         registryName = "http://www.color.org"
                     }
                     doc.documentCatalog.addOutputIntent(intent)
+                    val xmp = """<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/">
+      <pdfaid:part>1</pdfaid:part>
+      <pdfaid:conformance>B</pdfaid:conformance>
+    </rdf:Description>
+  </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>""".toByteArray(Charsets.UTF_8)
+                    val metadata = PDMetadata(doc)
+                    metadata.importXMPMetadata(xmp)
+                    doc.documentCatalog.metadata = metadata
                     doc.save(outputFile)
                 }
             }
@@ -996,7 +1026,8 @@ class DesktopPdfManipulator {
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             outputFile.parentFile?.mkdirs()
-            PDDocument.load(sourceFile).use { doc ->
+            PDDocument.load(sourceFile, MemoryUsageSetting.setupTempFileOnly()).use { doc ->
+                val unicodeFont = loadSystemUnicodeFont(doc)
                 val pageIndices = (
                     textEdits.map { it.pageIndex } +
                         markups.map { it.pageIndex } +
@@ -1065,11 +1096,22 @@ class DesktopPdfManipulator {
                                 cs.addRect(x, y, w, h)
                                 cs.fill()
                             }
+                            val isAscii = edit.replacementText.all { it.code in 32..126 }
+                            val editFont: PDFont = if (isAscii || unicodeFont == null) {
+                                if (edit.isBold) PDType1Font.HELVETICA_BOLD else PDType1Font.HELVETICA
+                            } else {
+                                unicodeFont
+                            }
+                            val renderedText = if (isAscii || unicodeFont == null) {
+                                encodeSafeForType1(edit.replacementText)
+                            } else {
+                                filterEncodable(reorderBidiVisual(edit.replacementText), editFont)
+                            }
                             cs.beginText()
-                            cs.setFont(if (edit.isBold) PDType1Font.HELVETICA_BOLD else PDType1Font.HELVETICA, edit.fontSizeSp)
                             cs.setNonStrokingColor(Color((edit.textColorArgb and 0xFFFFFF).toInt()))
+                            cs.setFont(editFont, edit.fontSizeSp)
                             cs.newLineAtOffset(x + 2f, y + (h * 0.25f))
-                            cs.showText(encodeSafeForType1(edit.replacementText))
+                            if (renderedText.isNotEmpty()) cs.showText(renderedText)
                             cs.endText()
                         }
 
@@ -1259,6 +1301,38 @@ class DesktopPdfManipulator {
         val sb = StringBuilder(input.length)
         for (ch in input) {
             sb.append(if (ch.code in 32..126 || ch.code in 160..255) ch else ' ')
+        }
+        return sb.toString()
+    }
+
+    private fun loadSystemUnicodeFont(doc: PDDocument): PDFont? {
+        val windir = System.getenv("WINDIR") ?: "C:\\Windows"
+        for (name in listOf("arial.ttf", "segoeui.ttf", "tahoma.ttf", "times.ttf")) {
+            val f = File(windir, "Fonts\\$name")
+            if (f.exists()) {
+                return runCatching { PDType0Font.load(doc, f) }.getOrNull()
+            }
+        }
+        return null
+    }
+
+    private fun reorderBidiVisual(text: String): String {
+        val bidi = java.text.Bidi(text, java.text.Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT)
+        if (bidi.isLeftToRight) return text
+        val runCount = bidi.runCount
+        val levels = ByteArray(runCount)
+        val runs = Array(runCount) { idx ->
+            levels[idx] = bidi.getRunLevel(idx).toByte()
+            text.substring(bidi.getRunStart(idx), bidi.getRunLimit(idx))
+        }
+        java.text.Bidi.reorderVisually(levels, 0, runs, 0, runCount)
+        return runs.joinToString("")
+    }
+
+    private fun filterEncodable(text: String, font: PDFont): String {
+        val sb = StringBuilder(text.length)
+        for (ch in text) {
+            if (runCatching { font.encode(ch.toString()); true }.getOrDefault(false)) sb.append(ch)
         }
         return sb.toString()
     }

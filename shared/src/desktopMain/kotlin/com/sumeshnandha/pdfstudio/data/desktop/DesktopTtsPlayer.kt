@@ -2,7 +2,7 @@ package com.sumeshnandha.pdfstudio.data.desktop
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
+import java.nio.charset.StandardCharsets
 
 class DesktopTtsPlayer {
     private var activeProcess: Process? = null
@@ -11,21 +11,21 @@ class DesktopTtsPlayer {
         stop()
         val clean = text.trim()
         if (clean.isEmpty()) return@withContext
-        val tmpTxt = File.createTempFile("sumitpdf_tts_", ".txt").apply {
-            writeText(clean)
-            deleteOnExit()
-        }
-        val path = tmpTxt.absolutePath.replace("'", "''")
         val script = """
             Add-Type -AssemblyName System.Speech
             ${'$'}synth = New-Object System.Speech.Synthesis.SpeechSynthesizer
-            ${'$'}content = Get-Content -Raw -Path '$path'
+            ${'$'}content = [Console]::In.ReadToEnd()
             ${'$'}synth.Speak(${'$'}content)
-            Remove-Item -Force -ErrorAction SilentlyContinue '$path'
         """.trimIndent()
-        activeProcess = ProcessBuilder("powershell.exe", "-NoProfile", "-Command", script)
+        val proc = ProcessBuilder("powershell.exe", "-NoProfile", "-Command", script)
             .redirectErrorStream(true)
             .start()
+        activeProcess = proc
+        runCatching {
+            proc.outputStream.bufferedWriter(StandardCharsets.UTF_8).use { writer ->
+                writer.write(clean)
+            }
+        }
     }
 
     fun stop() {

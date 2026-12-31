@@ -7,8 +7,7 @@ class DesktopIndexedCache(
     baseDir: File = defaultAppDataDir(),
     private val maxCacheBytes: Long = 250L * 1024L * 1024L
 ) {
-    val indexedDocsDir: File = File(baseDir, "indexed_docs").apply { mkdirs() }
-    val thumbnailsDir: File = File(baseDir, "thumbnails").apply { mkdirs() }
+    val indexedDocsDir: File = File(baseDir, "indexed_docs")
     val signaturesDir: File = File(baseDir, "signatures").apply { mkdirs() }
     val tessdataDir: File = File(baseDir, "tessdata").apply { mkdirs() }
 
