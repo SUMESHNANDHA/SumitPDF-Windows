@@ -12,6 +12,8 @@
     Read, merge, split, compress, OCR, redact, and sign PDFs locally on your PC—without uploading sensitive files to web converters or paying recurring subscriptions.
   </p>
 
+**Website:** https://sumeshnandha.pages.dev/ · **Notes:** https://sumeshnandha.pages.dev/notes/
+
   <p>
     <a href="#download--install-v133"><strong>Download</strong></a> •
     <a href="#why-sumitpdf-and-why-not-existing-tools">Why SumitPDF</a> •
