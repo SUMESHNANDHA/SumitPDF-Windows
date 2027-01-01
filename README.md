@@ -49,7 +49,7 @@ There are already great open-source tools in this space—**PDFArranger** and **
 - **Independent Solo Project:** Built and maintained independently by **Sumesh Nandha** (**Vision Crafters**).
 - **AI-Assisted Engineering:** Uses modern AI coding tools to accelerate UI scaffolding and boilerplate while owning the architecture, offline security constraints, feature specifications, and hands-on device testing.
 - **Scope & Maturity Note:** Core reading, page organization, OCR/conversion, compression, permanent redaction, and `.pfx`/`.p12` or handwritten signing are mature and deterministic; interactive **Fillable Forms**, **Polygon/Cloud** markup, and **Measure Distance/Area** tools are clearly marked **Beta** and actively evolving.
-- **Current Distribution Note:** Direct GitHub Windows binaries are currently unsigned (zero-budget indie project), so Windows SmartScreen may show an *"Unknown Publisher"* prompt until `winget` / SignPath code signing is active.
+- **Current Distribution Note:** Available via `winget` (`SumeshNandha.SumitPDF`) and direct GitHub downloads. Windows binaries are currently unsigned (zero-budget indie project), so SmartScreen may still show an *"Unknown Publisher"* prompt until SignPath code signing is active.
 
 ---
 
